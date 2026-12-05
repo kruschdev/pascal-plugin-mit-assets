@@ -443,65 +443,66 @@ const buildPillar: SlugBuilderFn = (w, h, d, p) => {
 
 const buildStairs: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
-  const steps = 14
-  const stepRise = h / steps
+  // Ascend from front (+Z, y=0) to back (-Z, y=h) so treads & risers face forward (+Z)
+  const steps = 13
+  const railH = Math.min(0.86, h * 0.28)
+  const flightH = Math.max(h * 0.68, h - railH)
+  const stepRise = flightH / steps
   const stepRun = d / steps
   const treadThick = Math.min(0.048, stepRise * 0.28)
   const stringerW = Math.min(0.065, w * 0.07)
-  const stairLen = Math.hypot(d, h)
-  const slopeAngle = Math.atan2(h, d)
+  const stairLen = Math.hypot(d, flightH)
+  const slopeAngle = Math.atan2(flightH, d)
 
-  // Twin sloped structural steel side stringers
+  // Twin sloped structural steel side stringers rising from +Z (y=0) to -Z (y=flightH)
   for (const sx of [-1, 1]) {
     addBox(
       g,
       stringerW,
-      stepRise * 1.35,
+      stepRise * 1.4,
       stairLen,
       sx * (w * 0.5 - stringerW * 0.5),
-      h * 0.5 - stepRise * 0.35,
+      flightH * 0.5 - stepRise * 0.25,
       0,
       p.metalDark,
-      [-slopeAngle, 0, 0],
+      [slopeAngle, 0, 0],
     )
   }
 
-  // Individual wood treads + clean painted risers ascending from -Z (y=0) to +Z (y=h)
+  // Individual wood treads + clean painted risers ascending from +Z (y=0) to -Z (y=flightH)
   const treadW = w - stringerW * 1.4
   for (let i = 0; i < steps; i++) {
     const topY = (i + 1) * stepRise
-    const zCenter = -d * 0.5 + (i + 0.5) * stepRun
-    // Solid wood tread with slight bullnose overhang
-    addBox(g, treadW, treadThick, stepRun * 1.08, 0, topY - treadThick * 0.5, zCenter - stepRun * 0.02, p.woodWarm)
-    // Recessed crisp vertical riser
+    const zCenter = d * 0.5 - (i + 0.5) * stepRun
+    // Solid wood tread with slight bullnose overhang toward +Z
+    addBox(g, treadW, treadThick, stepRun * 1.1, 0, topY - treadThick * 0.5, zCenter + stepRun * 0.03, p.woodWarm)
+    // Recessed crisp vertical riser facing +Z
     addBox(
       g,
       treadW * 0.98,
-      stepRise - treadThick * 0.5,
+      stepRise - treadThick * 0.4,
       0.025,
       0,
       topY - stepRise * 0.5,
-      zCenter - stepRun * 0.48,
+      zCenter + stepRun * 0.48,
       p.paintWhite,
     )
   }
 
   // Left & right guardrails: newel posts, vertical balusters, and sloped wood handrails
-  const railH = Math.min(0.92, h * 0.35)
   const railInset = stringerW * 0.5
   for (const sx of [-1, 1]) {
     const rx = sx * (w * 0.5 - railInset)
-    // Vertical balusters along every other step + start/end newel posts
     for (let i = 0; i <= steps; i += 2) {
       const frac = i / steps
-      const baseY = frac * h
-      const pz = -d * 0.5 + frac * d
-      const isNewel = i === 0 || i === steps
+      const baseY = frac * flightH
+      const pz = d * 0.5 - frac * d
+      const isNewel = i === 0 || i >= steps - 1
       const postW = isNewel ? 0.05 : 0.02
       addBox(g, postW, railH, postW, rx, baseY + railH * 0.5, pz, isNewel ? p.metalDark : p.metalBrushed)
     }
     // Continuous sloped handrail
-    addBox(g, 0.055, 0.048, stairLen * 1.03, rx, h * 0.5 + railH, 0, p.woodWarm, [-slopeAngle, 0, 0])
+    addBox(g, 0.055, 0.048, stairLen * 1.03, rx, flightH * 0.5 + railH, 0, p.woodWarm, [slopeAngle, 0, 0])
   }
 
   return normalizeAndGroundGroup(g, w, h, d)
@@ -582,12 +583,16 @@ const buildWindowRound: SlugBuilderFn = (w, h, d, p) => {
   const outerR = Math.min(w, h) * 0.5
   const tubeR = outerR * 0.13
 
-  // Outer circular molded casing torus + inner sash ring
-  addTorus(g, outerR - tubeR, tubeR, 0, h * 0.5, 0, p.paintWhite, [0, 0, 0])
-  addTorus(g, outerR - tubeR * 2.1, tubeR * 0.55, 0, h * 0.5, 0, p.woodLight, [0, 0, 0])
+  // Smooth 36-segment circular molded casing torus + inner wood sash ring (zero octagonal faceting)
+  const outerRing = new THREE.Mesh(new THREE.TorusGeometry(outerR - tubeR, tubeR, 16, 36), p.paintWhite)
+  outerRing.position.set(0, h * 0.5, 0)
+  g.add(outerRing)
+  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(outerR - tubeR * 2.05, tubeR * 0.52, 14, 36), p.woodLight)
+  innerRing.position.set(0, h * 0.5, 0)
+  g.add(innerRing)
 
   // Circular clear glass disc
-  addCyl(g, outerR - tubeR * 1.9, outerR - tubeR * 1.9, d * 0.18, 0, h * 0.5, 0, p.glass, 28, [
+  addCyl(g, outerR - tubeR * 1.9, outerR - tubeR * 1.9, d * 0.18, 0, h * 0.5, 0, p.glass, 32, [
     Math.PI / 2,
     0,
     0,
@@ -595,10 +600,10 @@ const buildWindowRound: SlugBuilderFn = (w, h, d, p) => {
 
   // Cruciform architectural muntin crossbars + center boss
   const barLen = (outerR - tubeR * 1.8) * 2
-  const barT = tubeR * 0.42
-  addBox(g, barLen, barT, d * 0.38, 0, h * 0.5, 0, p.paintWhite)
-  addBox(g, barT, barLen, d * 0.38, 0, h * 0.5, 0, p.paintWhite)
-  addCyl(g, barT * 1.1, barT * 1.1, d * 0.44, 0, h * 0.5, 0, p.paintWhite, 12, [Math.PI / 2, 0, 0])
+  const barT = tubeR * 0.4
+  addBox(g, barLen, barT, d * 0.36, 0, h * 0.5, 0, p.paintWhite)
+  addBox(g, barT, barLen, d * 0.36, 0, h * 0.5, 0, p.paintWhite)
+  addCyl(g, barT * 1.05, barT * 1.05, d * 0.42, 0, h * 0.5, 0, p.paintWhite, 16, [Math.PI / 2, 0, 0])
 
   return normalizeAndGroundGroup(g, w, h, d)
 }
@@ -1162,26 +1167,29 @@ const buildPalm: SlugBuilderFn = (w, h, d, p) => {
 const buildBush: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
 
-  // Low hidden woody stem roots
-  for (const sx of [-0.32, 0, 0.32]) {
-    addCyl(g, d * 0.05, d * 0.07, h * 0.24, sx * w, h * 0.12, 0, p.barkBrown, 8)
-  }
+  // Dense lush central foliage mass so lobes merge organically instead of reading as separate balls
+  addSphere(g, 1, 0, h * 0.46, 0, p.foliageDark, [w * 0.44, h * 0.42, d * 0.44], 16)
 
-  // 11 organic overlapping varied-scale foliage puffs spanning full width
-  const lobes: ReadonlyArray<readonly [number, number, number, number, number, boolean]> = [
-    [-0.4, 0.44, 0.05, 0.18, 0.44, false],
-    [-0.25, 0.54, -0.12, 0.22, 0.48, true],
-    [-0.12, 0.48, 0.16, 0.2, 0.44, false],
-    [0, 0.58, -0.04, 0.24, 0.5, true],
-    [0.14, 0.5, 0.15, 0.21, 0.46, false],
-    [0.27, 0.56, -0.1, 0.22, 0.48, true],
-    [0.41, 0.44, 0.04, 0.18, 0.42, false],
-    [-0.32, 0.36, 0.18, 0.15, 0.34, true],
-    [0.05, 0.4, -0.22, 0.18, 0.38, false],
-    [0.34, 0.38, 0.2, 0.15, 0.34, true],
-    [-0.08, 0.66, 0.04, 0.17, 0.36, true],
+  // 16 densely overlapping varied-scale organic foliage lobes around crown & flanks
+  const lobes: ReadonlyArray<readonly [number, number, number, number, number, number, boolean]> = [
+    [-0.36, 0.42, 0.08, 0.22, 0.38, 0.36, false],
+    [-0.22, 0.58, -0.1, 0.25, 0.42, 0.38, true],
+    [-0.1, 0.52, 0.18, 0.24, 0.4, 0.36, false],
+    [0.02, 0.64, -0.02, 0.26, 0.42, 0.38, true],
+    [0.16, 0.54, 0.16, 0.24, 0.4, 0.36, false],
+    [0.26, 0.58, -0.1, 0.25, 0.42, 0.38, true],
+    [0.37, 0.42, 0.06, 0.22, 0.36, 0.34, false],
+    [-0.3, 0.36, 0.2, 0.2, 0.34, 0.32, true],
+    [-0.18, 0.38, -0.22, 0.22, 0.34, 0.32, false],
+    [0.04, 0.42, -0.24, 0.22, 0.36, 0.34, false],
+    [0.2, 0.38, -0.22, 0.22, 0.34, 0.32, true],
+    [0.32, 0.36, 0.2, 0.2, 0.34, 0.32, true],
+    [-0.12, 0.72, 0.06, 0.2, 0.32, 0.3, true],
+    [0.14, 0.7, -0.06, 0.2, 0.32, 0.3, true],
+    [0, 0.48, 0.26, 0.22, 0.34, 0.3, true],
+    [-0.28, 0.5, -0.12, 0.2, 0.34, 0.32, false],
   ]
-  for (const [fx, fy, fz, rw, rh, isLight] of lobes) {
+  for (const [fx, fy, fz, rw, rh, rd, isLight] of lobes) {
     addSphere(
       g,
       1,
@@ -1189,19 +1197,19 @@ const buildBush: SlugBuilderFn = (w, h, d, p) => {
       fy * h,
       fz * d,
       isLight ? p.foliageLight : p.foliageDark,
-      [rw * w, rh * h, d * 0.38],
-      10,
+      [rw * w, rh * h, rd * d],
+      12,
     )
   }
 
-  // Subtle decorative blossom buds
+  // Subtle decorative garden blossom buds
   for (const [bx, by, bz] of [
-    [-0.26, 0.78, 0.18],
-    [0.02, 0.84, 0.16],
-    [0.28, 0.76, -0.14],
-    [0.16, 0.72, 0.22],
+    [-0.24, 0.78, 0.18],
+    [0.02, 0.86, 0.14],
+    [0.24, 0.76, -0.12],
+    [0.14, 0.72, 0.22],
   ] as const) {
-    addSphere(g, Math.min(h, d) * 0.045, bx * w, by * h, bz * d, p.paintWhite, undefined, 8)
+    addSphere(g, Math.min(h, d) * 0.042, bx * w, by * h, bz * d, p.paintWhite, undefined, 8)
   }
 
   return normalizeAndGroundGroup(g, w, h, d)
@@ -1211,37 +1219,39 @@ const buildHedge: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
 
   // Low soil/mulch base strip
-  addBox(g, w * 0.94, h * 0.08, d * 0.84, 0, h * 0.04, 0, p.barkBrown)
+  addBox(g, w * 0.94, h * 0.07, d * 0.84, 0, h * 0.035, 0, p.barkBrown)
 
-  // Sculpted rounded-top manicured boxwood hedge core
-  addRoundedRectExtrude(g, w * 0.96, d * 0.88, h * 0.86, d * 0.2, 0, h * 0.51, 0, p.foliageDark)
+  // Sculpted manicured boxwood hedge core with softly beveled top crown
+  addRoundedRectExtrude(g, w * 0.96, d * 0.88, h * 0.86, d * 0.24, 0, h * 0.5, 0, p.foliageDark)
 
-  // Organic leafy surface clusters along top & edges so it reads as living foliage
-  const tufts = 9
+  // Continuous tightly overlapping boxwood foliage tufts softening top & side silhouette organically
+  const tufts = 11
   for (let i = 0; i < tufts; i++) {
     const t = i / (tufts - 1) - 0.5
-    const tx = t * w * 0.88
-    const tz = (i % 2 === 0 ? 1 : -1) * d * 0.14
+    const tx = t * w * 0.9
+    const tz = (i % 2 === 0 ? 1 : -1) * d * 0.12
     addSphere(
       g,
       1,
       tx,
-      h * (0.84 + (i % 3) * 0.03),
+      h * (0.86 + (i % 3) * 0.022),
       tz,
       i % 2 === 0 ? p.foliageLight : p.foliageDark,
-      [w * 0.1, h * 0.13, d * 0.3],
-      9,
+      [w * 0.11, h * 0.12, d * 0.36],
+      10,
     )
-    addSphere(
-      g,
-      1,
-      tx,
-      h * 0.45,
-      (i % 2 === 0 ? 1 : -1) * d * 0.36,
-      p.foliageLight,
-      [w * 0.09, h * 0.18, d * 0.16],
-      8,
-    )
+    for (const sz of [-1, 1]) {
+      addSphere(
+        g,
+        1,
+        tx,
+        h * (0.42 + ((i + (sz > 0 ? 1 : 0)) % 3) * 0.14),
+        sz * d * 0.36,
+        (i + (sz > 0 ? 1 : 0)) % 2 === 0 ? p.foliageLight : p.foliageDark,
+        [w * 0.11, h * 0.22, d * 0.18],
+        9,
+      )
+    }
   }
 
   return normalizeAndGroundGroup(g, w, h, d)

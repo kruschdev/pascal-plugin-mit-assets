@@ -318,35 +318,35 @@ const buildAirConditionerBlock: SlugBuilderFn = (w, h, d, p) => {
 const buildAirConditioning: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
 
-  // Wall bracket & full commercial air handler chassis
+  // Wall bracket & full commercial air handler chassis (front face sits at +d*0.44 so grilles/OLED sit proudly visible!)
   addBox(g, w * 0.96, h * 0.88, d * 0.1, 0, h * 0.5, -d * 0.45, p.metalDark)
-  addBox(g, w, h * 0.94, d * 0.84, 0, h * 0.5, -d * 0.02, p.plasticWhite)
-  addRoundedRectExtrude(g, w * 0.98, d * 0.28, h * 0.86, d * 0.09, 0, h * 0.51, d * 0.34, p.plasticWhite)
+  addBox(g, w, h * 0.94, d * 0.78, 0, h * 0.5, -d * 0.04, p.plasticWhite)
+  addRoundedRectExtrude(g, w * 0.98, d * 0.22, h * 0.86, d * 0.07, 0, h * 0.51, d * 0.32, p.plasticWhite)
 
-  // Upper twin intake grille bays
-  for (const sx of [-0.25, 0.2]) {
-    addBox(g, w * 0.38, h * 0.24, d * 0.06, sx * w, h * 0.72, d * 0.44, p.plasticDark)
+  // Upper twin intake grille bays proudly offset on front (+Z)
+  for (const sx of [-0.25, 0.16]) {
+    addBox(g, w * 0.36, h * 0.24, d * 0.04, sx * w, h * 0.72, d * 0.445, p.plasticDark)
     for (let i = 0; i < 5; i++) {
       addBox(
         g,
-        w * 0.36,
+        w * 0.34,
         h * 0.022,
-        d * 0.05,
+        d * 0.035,
         sx * w,
         h * (0.63 + i * 0.045),
-        d * 0.46,
+        d * 0.47,
         p.metalBrushed,
       )
     }
   }
 
-  // Lower wide dual-vane discharge plenum
-  addBox(g, w * 0.76, h * 0.28, d * 0.18, -w * 0.06, h * 0.24, d * 0.39, p.plasticDark)
-  addBox(g, w * 0.74, h * 0.04, d * 0.16, -w * 0.06, h * 0.3, d * 0.45, p.plasticWhite, [0.35, 0, 0])
-  addBox(g, w * 0.74, h * 0.04, d * 0.16, -w * 0.06, h * 0.18, d * 0.45, p.plasticWhite, [0.35, 0, 0])
+  // Lower wide dual-vane discharge plenum cleanly visible on front face
+  addBox(g, w * 0.74, h * 0.28, d * 0.08, -w * 0.07, h * 0.25, d * 0.435, p.plasticDark)
+  addBox(g, w * 0.72, h * 0.036, d * 0.12, -w * 0.07, h * 0.3, d * 0.485, p.plasticWhite, [0.35, 0, 0])
+  addBox(g, w * 0.72, h * 0.036, d * 0.12, -w * 0.07, h * 0.19, d * 0.485, p.plasticWhite, [0.35, 0, 0])
 
-  // Right control fascia panel with OLED readout & buttons
-  addBox(g, w * 0.14, h * 0.72, d * 0.05, w * 0.41, h * 0.48, d * 0.45, p.metalBrushed)
+  // Right control fascia panel with OLED readout & status LEDs proudly clear of fascia
+  addBox(g, w * 0.14, h * 0.72, d * 0.04, w * 0.41, h * 0.48, d * 0.45, p.metalBrushed)
   addBox(g, w * 0.1, h * 0.2, d * 0.03, w * 0.41, h * 0.64, d * 0.48, p.screenGlow)
   addBox(g, w * 0.025, h * 0.045, d * 0.03, w * 0.38, h * 0.44, d * 0.48, p.emissiveGreen)
   addBox(g, w * 0.025, h * 0.045, d * 0.03, w * 0.44, h * 0.44, d * 0.48, p.emissiveWarm)
@@ -1058,36 +1058,61 @@ const buildToaster: SlugBuilderFn = (w, h, d, p) => {
 const buildIron: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
 
-  // Tapered stainless steel soleplate (wide heel at -X, pointed nose at +X)
-  addBox(g, w * 0.58, h * 0.1, d * 0.88, -w * 0.18, h * 0.05, 0, p.metalChrome)
-  addBox(g, w * 0.28, h * 0.095, d * 0.62, w * 0.16, h * 0.05, 0, p.metalChrome)
-  addCyl(g, d * 0.04, d * 0.32, w * 0.28, w * 0.34, h * 0.05, 0, p.metalChrome, 4, [
-    0,
-    0,
-    -Math.PI / 2,
-  ])
+  // Helper to build a true teardrop/pointed steam-iron planform shape in (X length, Y width)
+  const makeIronPlanform = (len: number, wid: number): THREE.Shape => {
+    const s = new THREE.Shape()
+    const hw = wid * 0.5
+    s.moveTo(-len * 0.48, -hw * 0.86)
+    s.quadraticCurveTo(-len * 0.52, 0, -len * 0.48, hw * 0.86)
+    s.bezierCurveTo(-len * 0.14, hw * 1.05, len * 0.22, hw * 0.72, len * 0.5, 0)
+    s.bezierCurveTo(len * 0.22, -hw * 0.72, -len * 0.14, -hw * 1.05, -len * 0.48, -hw * 0.86)
+    return s
+  }
 
-  // Lower body shell + translucent tinted water reservoir
-  addBox(g, w * 0.64, h * 0.34, d * 0.78, -w * 0.14, h * 0.26, 0, p.plasticWhite)
-  addBox(g, w * 0.38, h * 0.3, d * 0.56, w * 0.16, h * 0.24, 0, p.glass, [0, 0, -0.22])
-  addBox(g, w * 0.52, h * 0.16, d * 0.7, -w * 0.06, h * 0.34, 0, p.paintBlue)
+  const extrudePlanform = (
+    len: number,
+    wid: number,
+    thick: number,
+    yBot: number,
+    xOff: number,
+    mat: THREE.Material,
+    bevel = 0.004,
+  ): void => {
+    const geom = new THREE.ExtrudeGeometry(makeIronPlanform(len, wid), {
+      depth: thick,
+      bevelEnabled: bevel > 0,
+      bevelThickness: bevel,
+      bevelSize: bevel,
+      bevelSegments: 2,
+      curveSegments: 16,
+    })
+    geom.rotateX(-Math.PI / 2)
+    const mesh = new THREE.Mesh(geom, mat)
+    mesh.position.set(xOff, yBot, 0)
+    g.add(mesh)
+  }
 
-  // Temperature control dial tucked inside handle arch
-  addCyl(g, d * 0.18, d * 0.2, h * 0.1, -w * 0.05, h * 0.47, 0, p.plasticDark, 14)
+  // 1. Sleek tapered stainless-steel soleplate resting flat on y = 0
+  extrudePlanform(w * 0.98, d * 0.96, h * 0.09, 0.004, 0, p.metalChrome, 0.004)
+  // 2. Sculpted white lower body deck & translucent blue steam water tank tapering cleanly upward
+  extrudePlanform(w * 0.9, d * 0.86, h * 0.18, h * 0.1, -w * 0.02, p.plasticWhite, 0.008)
+  extrudePlanform(w * 0.78, d * 0.72, h * 0.22, h * 0.26, -w * 0.04, p.paintBlue, 0.01)
+  // 3. Temperature fabric selector dial nested on top deck beneath handle arch
+  addCyl(g, d * 0.18, d * 0.2, h * 0.08, -w * 0.06, h * 0.53, 0, p.plasticDark, 16)
+  addCyl(g, d * 0.12, d * 0.12, h * 0.09, -w * 0.06, h * 0.54, 0, p.metalChrome, 14)
 
-  // Arched ergonomic open handle + rubber grip + steam buttons
-  addBox(g, w * 0.2, h * 0.42, d * 0.34, w * 0.12, h * 0.58, 0, p.plasticWhite, [0, 0, 0.45])
-  addBox(g, w * 0.58, h * 0.16, d * 0.32, -w * 0.12, h * 0.84, 0, p.plasticWhite, [0, 0, -0.14])
-  addBox(g, w * 0.4, h * 0.14, d * 0.34, -w * 0.12, h * 0.87, 0, p.rubberBlack, [0, 0, -0.14])
-  addCyl(g, d * 0.08, d * 0.08, h * 0.06, w * 0.08, h * 0.92, 0, p.paintBlue, 10)
+  // 4. Sculpted swept-back open ergonomic top handle (front riser + horizontal grip + steam burst buttons)
+  addBox(g, w * 0.16, h * 0.42, d * 0.28, w * 0.1, h * 0.65, 0, p.plasticWhite, [0, 0, 0.52])
+  addRoundedRectExtrude(g, w * 0.56, d * 0.28, h * 0.15, d * 0.08, -w * 0.14, h * 0.84, 0, p.plasticWhite)
+  addRoundedRectExtrude(g, w * 0.36, d * 0.3, h * 0.12, d * 0.07, -w * 0.16, h * 0.89, 0, p.rubberBlack)
+  // Dual steam/spray push buttons at handle thumb rest + precision spray nozzle at tip
+  addCyl(g, d * 0.065, d * 0.065, h * 0.06, w * 0.08, h * 0.93, -d * 0.06, p.paintBlue, 10)
+  addCyl(g, d * 0.065, d * 0.065, h * 0.06, w * 0.08, h * 0.93, d * 0.06, p.metalChrome, 10)
+  addCyl(g, d * 0.045, d * 0.055, w * 0.06, w * 0.32, h * 0.44, 0, p.metalChrome, 10, [0, 0, Math.PI / 2])
 
-  // Rear heel rest & cord strain-relief boot
-  addBox(g, w * 0.1, h * 0.62, d * 0.72, -w * 0.44, h * 0.42, 0, p.plasticDark, [0, 0, 0.15])
-  addCyl(g, d * 0.06, d * 0.08, w * 0.14, -w * 0.52, h * 0.66, 0, p.rubberBlack, 8, [
-    0,
-    0,
-    Math.PI / 2,
-  ])
+  // 5. Rear standing heel rest flange & rubber power-cord flex boot at -X
+  addBox(g, w * 0.07, h * 0.68, d * 0.64, -w * 0.44, h * 0.46, 0, p.plasticDark, [0, 0, 0.14])
+  addCyl(g, d * 0.05, d * 0.07, w * 0.12, -w * 0.5, h * 0.68, 0, p.rubberBlack, 10, [0, 0, Math.PI / 2])
 
   return normalizeAndGroundGroup(g, w, h, d)
 }

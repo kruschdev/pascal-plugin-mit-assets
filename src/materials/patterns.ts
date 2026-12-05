@@ -846,11 +846,11 @@ function evalBrick(u: number, v: number, ctx: EvalContext, out: PixelSample): vo
 
 function evalStoneWall(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
   // Irregular coursed rubble / ashlar stone blocks via domain-warped stretched Voronoi
-  const warpU = (periodicFbm2D(u, v, 6, 6, 3, (ctx.seed + 17) >>> 0) - 0.5) * 0.04
-  const warpV = (periodicFbm2D(u, v, 6, 6, 3, (ctx.seed + 59) >>> 0) - 0.5) * 0.028
+  const warpU = (periodicFbm2D(u, v, 6, 6, 3, (ctx.seed + 17) >>> 0) - 0.5) * 0.036
+  const warpV = (periodicFbm2D(u, v, 6, 6, 3, (ctx.seed + 59) >>> 0) - 0.5) * 0.024
 
-  const cell = periodicVoronoi2D(u + warpU, v + warpV, 4, 7, ctx.seed, 0.86)
-  const stoneMask = smoothstep(0.035, 0.12, cell.edgeDist)
+  const cell = periodicVoronoi2D(u + warpU, v + warpV, 5, 8, ctx.seed, 0.82)
+  const stoneMask = smoothstep(0.022, 0.075, cell.edgeDist)
 
   const strata = periodicRidgedFbm2D(u, v, 8, 12, 4, (ctx.seed + 149) >>> 0, 0.58)
   const grit = periodicFbm2D(u, v, 20, 20, 3, (ctx.seed + 271) >>> 0, 0.6)
@@ -859,13 +859,14 @@ function evalStoneWall(u: number, v: number, ctx: EvalContext, out: PixelSample)
     : mixRgb(ctx.baseRgb, ctx.coolTint, (0.5 - cell.cellId) * 0.45)
 
   const stoneMul = 0.78 + strata * 0.3 + (grit - 0.5) * 0.14 + (cell.cellId - 0.5) * 0.22
-  const mortarMul = 0.76 + grit * 0.22
+  const naturalMortar = mixRgb(ctx.groutRgb, [132, 128, 120], 0.68)
+  const mortarMul = 0.78 + grit * 0.22
 
   setRgb(
     out,
-    lerp(ctx.groutRgb[0] * mortarMul, stoneTone[0] * stoneMul, stoneMask),
-    lerp(ctx.groutRgb[1] * mortarMul, stoneTone[1] * stoneMul, stoneMask),
-    lerp(ctx.groutRgb[2] * mortarMul, stoneTone[2] * stoneMul, stoneMask),
+    lerp(naturalMortar[0] * mortarMul, stoneTone[0] * stoneMul, stoneMask),
+    lerp(naturalMortar[1] * mortarMul, stoneTone[1] * stoneMul, stoneMask),
+    lerp(naturalMortar[2] * mortarMul, stoneTone[2] * stoneMul, stoneMask),
   )
 
   const hStone = 0.52 + strata * 0.32 + (grit - 0.5) * 0.12 + (cell.cellId - 0.5) * 0.12
@@ -1157,27 +1158,28 @@ function evalTerracottaTile(u: number, v: number, ctx: EvalContext, out: PixelSa
   const lx = gx - tx
   const ly = gy - ty
 
-  // Wide rustic sandy grout lines
+  // Crisp architectural quarry/terracotta grout lines (cleanly Nyquist-sampled & warm sandy mortar)
   const edge = Math.min(lx, 1 - lx, ly, 1 - ly)
-  const tileMask = smoothstep(0.04, 0.095, edge)
+  const tileMask = smoothstep(0.022, 0.058, edge)
 
   const tileId = hash2D(tx, ty, ctx.seed)
   const clay = periodicFbm2D(u, v, 10, 10, 4, (ctx.seed + 137) >>> 0, 0.58)
   const speckle = periodicValueNoise2D(u, v, 32, 32, (ctx.seed + 257) >>> 0)
-  const kilnEdge = smoothstep(0.05, 0.32, edge)
+  const kilnEdge = smoothstep(0.04, 0.28, edge)
 
   const tileTone = tileId > 0.5
     ? mixRgb(ctx.baseRgb, ctx.warmTint, (tileId - 0.5) * 0.42)
     : mixRgb(ctx.baseRgb, ctx.darkTint, (0.5 - tileId) * 0.4)
 
-  const tileMul = (0.86 + clay * 0.24 + (tileId - 0.5) * 0.16) * (0.88 + 0.12 * kilnEdge) - (speckle < 0.1 ? 0.14 : 0)
-  const groutMul = 0.84 + speckle * 0.22
+  const tileMul = (0.86 + clay * 0.24 + (tileId - 0.5) * 0.16) * (0.9 + 0.1 * kilnEdge) - (speckle < 0.1 ? 0.14 : 0)
+  const quarryGrout = mixRgb(ctx.groutRgb, [136, 130, 122], 0.52)
+  const groutMul = 0.8 + speckle * 0.2
 
   setRgb(
     out,
-    lerp(ctx.groutRgb[0] * groutMul, tileTone[0] * tileMul, tileMask),
-    lerp(ctx.groutRgb[1] * groutMul, tileTone[1] * tileMul, tileMask),
-    lerp(ctx.groutRgb[2] * groutMul, tileTone[2] * tileMul, tileMask),
+    lerp(quarryGrout[0] * groutMul, tileTone[0] * tileMul, tileMask),
+    lerp(quarryGrout[1] * groutMul, tileTone[1] * tileMul, tileMask),
+    lerp(quarryGrout[2] * groutMul, tileTone[2] * tileMul, tileMask),
   )
 
   const hTile = 0.62 + (clay - 0.5) * 0.18 + kilnEdge * 0.08 - (speckle < 0.1 ? 0.12 : 0)

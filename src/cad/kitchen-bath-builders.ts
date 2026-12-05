@@ -301,14 +301,16 @@ export const KITCHEN_BATH_BUILDERS: Record<string, SlugBuilderFn> = {
     addRoundedRectExtrude(g, w * 0.98, d * 0.88, bodyH, 0.03, 0, bodyY, -d * 0.05, p.metalBrushed)
     // Black magnetic door gasket seal
     addBox(g, w * 0.92, bodyH * 0.94, 0.022, 0, bodyY, d * 0.39, p.rubberBlack)
-    // Thick beveled front refrigerator door + tubular chrome handle
-    addRoundedRectExtrude(g, w * 0.96, 0.075, bodyH * 0.96, 0.025, 0, bodyY, d * 0.45, p.metalChrome)
-    addCyl(g, 0.014, 0.014, bodyH * 0.58, -w * 0.38, bodyY + 0.04, d * 0.505, p.metalDark, 10)
-    addBox(g, 0.022, 0.022, 0.045, -w * 0.38, bodyY + bodyH * 0.28, d * 0.48, p.metalDark)
-    addBox(g, 0.022, 0.022, 0.045, -w * 0.38, bodyY - bodyH * 0.2, d * 0.48, p.metalDark)
-    // Top temperature indicator badge
-    addBox(g, 0.14, 0.032, 0.01, 0, h - 0.06, d * 0.49, p.plasticDark)
-    addBox(g, 0.05, 0.012, 0.012, 0, h - 0.06, d * 0.494, p.emissiveGreen)
+    // Thick beveled front refrigerator door + proud handle, standoffs, lower intake grille & LED badge
+    addRoundedRectExtrude(g, w * 0.96, 0.075, bodyH * 0.96, 0.025, 0, bodyY, d * 0.445, p.metalChrome)
+    addCyl(g, 0.016, 0.016, bodyH * 0.62, -w * 0.37, bodyY + 0.02, d * 0.518, p.metalDark, 12)
+    addBox(g, 0.024, 0.024, 0.055, -w * 0.37, bodyY + bodyH * 0.28, d * 0.49, p.metalDark)
+    addBox(g, 0.024, 0.024, 0.055, -w * 0.37, bodyY - bodyH * 0.22, d * 0.49, p.metalDark)
+    // Top temperature readout badge proudly clear of door face
+    addBox(g, 0.2, 0.055, 0.014, 0.04, h - 0.08, d * 0.495, p.plasticDark)
+    addBox(g, 0.09, 0.022, 0.012, 0.04, h - 0.08, d * 0.505, p.emissiveGreen)
+    // Lower ventilation kick grille
+    addBox(g, w * 0.86, 0.036, 0.016, 0, footH + 0.03, d * 0.492, p.metalDark)
     return g
   },
 
