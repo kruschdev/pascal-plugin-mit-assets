@@ -3,4 +3,4 @@ export {
   encodeWavPcm16,
   synthesizeSfxPcm,
   type SynthesizedSfx,
-} from './synth.js'
+} from './synth'

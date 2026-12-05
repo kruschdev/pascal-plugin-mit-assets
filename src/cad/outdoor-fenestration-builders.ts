@@ -285,27 +285,30 @@ const buildDoorwayFront: SlugBuilderFn = (w, h, d, p) => {
   addBox(g, w * 1.04, h * 0.08, d * 1.04, 0, h * 0.96, 0, p.paintWhite)
 
   // Transom window bar & 3-lite glazed transom above door
-  const innerW = w - pilasterW * 2
-  const doorH = h - transomH - h * 0.08
-  addBox(g, innerW, 0.055, d * 0.78, 0, doorH + 0.0275, 0, p.paintWhite)
+  const innerW = Math.max(0.05, w - pilasterW * 2)
+  const doorH = Math.max(0.08, h - transomH - h * 0.08)
+  const barH = Math.min(0.055, h * 0.05)
+  const transomClearH = Math.max(0.02, transomH - barH)
+  const leafH = Math.max(0.04, doorH - barH)
+  addBox(g, innerW, barH, d * 0.78, 0, doorH + barH * 0.5, 0, p.paintWhite)
   addWindowSash(
     g,
     innerW,
-    transomH - 0.05,
+    transomClearH,
     d * 0.45,
     0,
-    doorH + 0.055 + (transomH - 0.05) * 0.5,
+    doorH + barH + transomClearH * 0.5,
     0,
     p.paintWhite,
     p.glass,
     3,
     1,
-    0.028,
+    Math.min(0.028, transomClearH * 0.25, innerW * 0.1),
   )
 
   // Solid mahogany/dark wood entry door leaf
   const leafD = d * 0.4
-  addBox(g, innerW * 0.96, doorH - 0.05, leafD, 0, 0.055 + (doorH - 0.05) * 0.5, 0, p.woodDark)
+  addBox(g, innerW * 0.96, leafH, leafD, 0, barH + leafH * 0.5, 0, p.woodDark)
 
   // Lower raised molding panels
   for (const sx of [-0.22, 0.22]) {
@@ -688,7 +691,7 @@ const buildWindowBlackOpen: SlugBuilderFn = (w, h, d, p) => {
 
 const buildFence: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
-  const postW = Math.min(0.095, d * 0.95)
+  const postW = Math.min(0.095, d * 0.95, w * 0.25)
 
   // End square wood posts with pyramid caps
   for (const sx of [-1, 1]) {
@@ -717,7 +720,7 @@ const buildFence: SlugBuilderFn = (w, h, d, p) => {
 
 const buildLowFence: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
-  const postW = Math.min(0.09, d * 0.92)
+  const postW = Math.min(0.09, d * 0.92, w * 0.25)
 
   // Classic white cottage garden picket fence
   for (const sx of [-1, 1]) {
@@ -745,7 +748,7 @@ const buildLowFence: SlugBuilderFn = (w, h, d, p) => {
 
 const buildMediumFence: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
-  const postW = Math.min(0.085, d * 0.9)
+  const postW = Math.min(0.085, d * 0.9, w * 0.25)
 
   // Modern architectural steel posts + horizontal cedar slats
   for (const sx of [-1, 1]) {
@@ -771,7 +774,7 @@ const buildMediumFence: SlugBuilderFn = (w, h, d, p) => {
 
 const buildHighFence: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
-  const postW = Math.min(0.1, d * 0.96)
+  const postW = Math.min(0.1, d * 0.96, w * 0.25)
 
   // Heavy timber posts with stone collars & top cap rail
   for (const sx of [-1, 1]) {

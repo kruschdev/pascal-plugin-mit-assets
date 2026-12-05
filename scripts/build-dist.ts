@@ -57,7 +57,7 @@ for (const output of result.outputs) {
   }
 }
 
-// Build CLI bin
+// Build CLI bin + compiled build-assets script
 const binResult = await Bun.build({
   entrypoints: [path.join(rootDir, 'bin', 'pascal-mit-assets.ts')],
   outdir: path.join(distDir, 'bin'),
@@ -68,6 +68,19 @@ const binResult = await Bun.build({
 })
 if (!binResult.success) {
   for (const log of binResult.logs) console.error(log)
+  process.exit(1)
+}
+
+const buildScriptResult = await Bun.build({
+  entrypoints: [path.join(rootDir, 'scripts', 'build-assets.ts')],
+  outdir: path.join(distDir, 'scripts'),
+  target: 'bun',
+  format: 'esm',
+  external: ['sharp', 'three', 'ktx-parse', '@pascal-app/*'],
+  throw: false,
+})
+if (!buildScriptResult.success) {
+  for (const log of buildScriptResult.logs) console.error(log)
   process.exit(1)
 }
 

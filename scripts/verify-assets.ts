@@ -131,8 +131,18 @@ for (const spec of MIT_ITEM_SPECS) {
     const box = new THREE.Box3().setFromObject(gltf.scene)
     const size = new THREE.Vector3()
     box.getSize(size)
-    if (meshCount === 0 || !Number.isFinite(size.x) || size.x <= 0 || size.y <= 0 || size.z <= 0) {
-      fail(`Degenerate GLB bounds/meshes for ${spec.slug}`)
+    if (
+      meshCount === 0 ||
+      !Number.isFinite(size.x) ||
+      !Number.isFinite(size.y) ||
+      !Number.isFinite(size.z) ||
+      size.x <= 0 ||
+      size.y <= 0 ||
+      size.z <= 0 ||
+      !Number.isFinite(box.min.y) ||
+      Math.abs(box.min.y) > 1e-2
+    ) {
+      fail(`Degenerate or ungrounded GLB bounds/meshes for ${spec.slug} (minY=${box.min.y})`)
     } else {
       glbOk += 1
     }

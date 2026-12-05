@@ -233,8 +233,14 @@ if (!only || only === 'items') {
 }
 
 // 5. Write LICENSE + ASSETS.md provenance report
-const licenseText = fs.readFileSync(path.join(rootDir, 'LICENSE'), 'utf8')
-fs.writeFileSync(path.join(outDir, 'LICENSE'), licenseText, 'utf8')
+const pkgRoot = fs.existsSync(path.join(rootDir, 'package.json'))
+  ? rootDir
+  : path.resolve(rootDir, '..')
+const licensePath = path.join(pkgRoot, 'LICENSE')
+if (!fs.existsSync(licensePath)) {
+  throw new Error(`Missing package LICENSE at ${licensePath}`)
+}
+fs.writeFileSync(path.join(outDir, 'LICENSE'), fs.readFileSync(licensePath, 'utf8'), 'utf8')
 
 const skuStats = getSkuCrosswalkStats()
 const assetsMd = `# MIT Asset Provenance Notice (\`ASSETS.md\`)
@@ -286,7 +292,9 @@ ${MIT_SFX_SPECS.map((s) => `- \`${s.path}\` (${s.group}${s.loop ? ', seamless lo
 `
 
 fs.writeFileSync(path.join(outDir, 'ASSETS.md'), assetsMd, 'utf8')
-fs.writeFileSync(path.join(rootDir, 'ASSETS.md'), assetsMd, 'utf8')
+if (!only && outDir === path.join(rootDir, 'out', 'public') && fs.existsSync(path.join(rootDir, 'package.json'))) {
+  fs.writeFileSync(path.join(rootDir, 'ASSETS.md'), assetsMd, 'utf8')
+}
 
 const elapsed = ((performance.now() - t0) / 1000).toFixed(2)
 console.log(`Done in ${elapsed}s -> ${outDir}`)

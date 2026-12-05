@@ -79,7 +79,7 @@ export function clamp(value: number, min: number, max: number): number {
 
 /** Clamp and round a numeric value to an integer byte `[0, 255]`. */
 export function clampByte(value: number): number {
-  if (value <= 0) return 0
+  if (!(value > 0)) return 0
   if (value >= 255) return 255
   return Math.round(value)
 }
@@ -312,20 +312,19 @@ export function periodicVoronoi2D(
 /** Parse a CSS hex string (`#RGB` or `#RRGGBB`, with or without `#`) to `[r, g, b]` in `0..255`. */
 export function hexToRgb(hex: string): RgbTuple {
   const clean = hex.trim().replace(/^#/, '')
-  if (clean.length === 3) {
-    const r = Number.parseInt(clean[0]! + clean[0]!, 16)
-    const g = Number.parseInt(clean[1]! + clean[1]!, 16)
-    const b = Number.parseInt(clean[2]! + clean[2]!, 16)
-    if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
-      return [r, g, b]
-    }
-  } else if (clean.length >= 6) {
-    const r = Number.parseInt(clean.slice(0, 2), 16)
-    const g = Number.parseInt(clean.slice(2, 4), 16)
-    const b = Number.parseInt(clean.slice(4, 6), 16)
-    if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
-      return [r, g, b]
-    }
+  if (/^[0-9a-fA-F]{3,4}$/.test(clean)) {
+    return [
+      Number.parseInt(clean[0]! + clean[0]!, 16),
+      Number.parseInt(clean[1]! + clean[1]!, 16),
+      Number.parseInt(clean[2]! + clean[2]!, 16),
+    ]
+  }
+  if (/^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(clean)) {
+    return [
+      Number.parseInt(clean.slice(0, 2), 16),
+      Number.parseInt(clean.slice(2, 4), 16),
+      Number.parseInt(clean.slice(4, 6), 16),
+    ]
   }
   return [128, 128, 128]
 }

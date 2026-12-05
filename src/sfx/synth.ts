@@ -1396,11 +1396,10 @@ const CUE_RECIPES: Readonly<Record<string, CueRecipe>> = {
 export const SUPPORTED_SFX_IDS: readonly string[] = Object.keys(CUE_RECIPES)
 
 function normalizeCueId(cueId: string): string {
-  const trimmed = cueId.trim()
-  if (trimmed in CUE_RECIPES) return trimmed
-  const base = trimmed.split('/').pop() ?? trimmed
-  const stripped = base.endsWith('.mp3') ? base.slice(0, -4) : base
-  return stripped
+  const clean = cueId.trim().split(/[?#]/, 1)[0] ?? ''
+  if (Object.hasOwn(CUE_RECIPES, clean)) return clean
+  const base = clean.split(/[\\/]/).pop() ?? clean
+  return base.replace(/\.(mp3|wav)$/i, '')
 }
 
 /**
@@ -1411,7 +1410,7 @@ export function synthesizeSfxPcm(cueId: string, sampleRate = 44100): Synthesized
     throw new RangeError(`Invalid sampleRate: ${sampleRate} (expected 8000..192000)`)
   }
   const normalizedId = normalizeCueId(cueId)
-  const recipe = CUE_RECIPES[normalizedId]
+  const recipe = Object.hasOwn(CUE_RECIPES, normalizedId) ? CUE_RECIPES[normalizedId] : undefined
   if (!recipe) {
     throw new Error(`Unknown MIT SFX cue "${cueId}"`)
   }
@@ -1444,6 +1443,9 @@ export function encodeWavPcm16(samples: Float32Array, sampleRate: number): Uint8
   const blockAlign = (numChannels * bitsPerSample) / 8
   const byteRate = sr * blockAlign
   const dataSize = samples.length * blockAlign
+  if (36 + dataSize > 0xffffffff) {
+    throw new RangeError('WAV payload exceeds 4 GiB RIFF header limit')
+  }
   const totalSize = 44 + dataSize
 
   const out = new Uint8Array(totalSize)

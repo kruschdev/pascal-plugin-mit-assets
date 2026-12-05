@@ -252,22 +252,27 @@ export function normalizeAndGroundGroup(
   targetH: number,
   targetD: number,
 ): THREE.Group {
+  const root = new THREE.Group()
+  root.add(inner)
   inner.updateMatrixWorld(true)
   const box = new THREE.Box3().setFromObject(inner)
+  if (box.isEmpty()) return root
+
   const size = new THREE.Vector3()
   const center = new THREE.Vector3()
   box.getSize(size)
   box.getCenter(center)
 
-  const sx = size.x > 1e-5 ? targetW / size.x : 1
-  const sy = size.y > 1e-5 ? targetH / size.y : 1
-  const sz = size.z > 1e-5 ? targetD / size.z : 1
+  const safeW = Number.isFinite(targetW) && targetW > 1e-4 ? targetW : 1e-4
+  const safeH = Number.isFinite(targetH) && targetH > 1e-4 ? targetH : 1e-4
+  const safeD = Number.isFinite(targetD) && targetD > 1e-4 ? targetD : 1e-4
+
+  const sx = size.x > 1e-5 ? safeW / size.x : 1
+  const sy = size.y > 1e-5 ? safeH / size.y : 1
+  const sz = size.z > 1e-5 ? safeD / size.z : 1
 
   inner.position.set(-center.x * sx, -box.min.y * sy, -center.z * sz)
   inner.scale.set(sx, sy, sz)
-
-  const root = new THREE.Group()
-  root.add(inner)
   root.updateMatrixWorld(true)
   return root
 }

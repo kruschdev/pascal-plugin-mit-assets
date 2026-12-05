@@ -42,14 +42,15 @@ export type MaterialChannel = 'albedo' | 'normal' | 'roughness' | 'ao' | 'metall
  * `roughness`, `specular`, `specularLevel`, `ao`, `ambientOcclusion`, `metallic`, `thumb`).
  */
 export function inferChannelFromFilename(filename: string): MaterialChannel {
-  const base = (filename.split(/[\\/]/).pop() ?? filename).toLowerCase()
+  const clean = filename.split(/[?#]/, 1)[0] ?? filename
+  const base = (clean.split(/[\\/]/).pop() ?? clean).toLowerCase()
   const stem = base.replace(/\.(ktx2|webp|png|jpe?g)$/i, '')
 
-  if (/(?:^|[_-])thumb(?:[_-]|$)/.test(stem)) return 'thumb'
-  if (/(?:^|[_-])normal(?:[_-]|$)/.test(stem)) return 'normal'
-  if (/(?:^|[_-])(roughness|specularlevel|specular)(?:[_-]|$)/.test(stem)) return 'roughness'
-  if (/(?:^|[_-])(ambientocclusion|ao)(?:[_-]|$)/.test(stem)) return 'ao'
-  if (/(?:^|[_-])(metallic|metalness)(?:[_-]|$)/.test(stem)) return 'metallic'
-  if (/(?:^|[_-])(basecolor|diffuse|albedo|color)(?:[_-]|$)/.test(stem)) return 'albedo'
+  if (/(?:^|[._-])thumb(?:[._-]|$)/.test(stem)) return 'thumb'
+  if (/(?:^|[._-])normal(?:gl|dx)?(?:[._-]|$)/.test(stem)) return 'normal'
+  if (/(?:^|[._-])(roughness|specularlevel|specular)(?:[._-]|$)/.test(stem)) return 'roughness'
+  if (/(?:^|[._-])(ambientocclusion|ao)(?:[._-]|$)/.test(stem)) return 'ao'
+  if (/(?:^|[._-])(metallic|metalness)(?:[._-]|$)/.test(stem)) return 'metallic'
+  if (/(?:^|[._-])(basecolor|diffuse|albedo|color)(?:[._-]|$)/.test(stem)) return 'albedo'
   return 'albedo'
 }

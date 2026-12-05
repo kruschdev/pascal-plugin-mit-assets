@@ -1438,7 +1438,7 @@ export const FURNITURE_BUILDERS: Record<string, SlugBuilderFn> = {
     // Main padded board body + tapered pointed ironing nose at +X
     addRoundedRectExtrude(g, mainLen, d, boardH, 0.06, -w * 0.08, boardY, 0, p.fabricNeutral)
     const nose = addCyl(g, d * 0.18, d * 0.48, w * 0.24, w * 0.36, boardY, 0, p.fabricNeutral, 12, [0, 0, -Math.PI / 2])
-    nose.scale.set(1, 1, boardH / (d * 0.96))
+    nose.scale.set(boardH / (d * 0.96), 1, 1)
 
     // Rear metal iron rest wire/tray at -X
     addRoundedRectExtrude(g, w * 0.18, d * 0.72, 0.02, 0.03, -w * 0.42, boardY - 0.01, 0, p.metalBrushed)

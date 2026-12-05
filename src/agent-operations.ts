@@ -43,6 +43,11 @@ function nextNodeId(prefix: string, nodes: Readonly<Record<string, unknown>>): s
   return `${prefix}_${i}`
 }
 
+function clampBounded(value: unknown, fallback: number, min: number, max: number): number {
+  const raw = typeof value === 'number' && Number.isFinite(value) ? value : fallback
+  return round3(Math.min(max, Math.max(min, raw)))
+}
+
 function round3(n: number): number {
   return Math.round(n * 1000) / 1000
 }
@@ -132,18 +137,9 @@ export const mitAssetsAgentOperations: AgentOperations = {
         : [0, 0, 0]
     const rotation =
       typeof raw.rotation === 'number' && Number.isFinite(raw.rotation) ? round3(raw.rotation) : 0
-    const widthM =
-      typeof raw.widthM === 'number' && Number.isFinite(raw.widthM)
-        ? round3(raw.widthM)
-        : spec.dimensions[0]
-    const heightM =
-      typeof raw.heightM === 'number' && Number.isFinite(raw.heightM)
-        ? round3(raw.heightM)
-        : spec.dimensions[1]
-    const depthM =
-      typeof raw.depthM === 'number' && Number.isFinite(raw.depthM)
-        ? round3(raw.depthM)
-        : spec.dimensions[2]
+    const widthM = clampBounded(raw.widthM, spec.dimensions[0], 0.04, 20)
+    const heightM = clampBounded(raw.heightM, spec.dimensions[1], 0.01, 20)
+    const depthM = clampBounded(raw.depthM, spec.dimensions[2], 0.02, 20)
     const accentColor =
       typeof raw.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.accentColor)
         ? raw.accentColor
@@ -151,11 +147,13 @@ export const mitAssetsAgentOperations: AgentOperations = {
 
     const id = nextNodeId('mititm', nodeMap)
     const node = {
+      object: 'node',
       id,
       type: 'mit-assets:item',
       name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : spec.name,
       parentId: levelId,
       visible: true,
+      metadata: {},
       slug: spec.slug,
       category: spec.category,
       position: pos,
@@ -230,22 +228,42 @@ export const mitAssetsAgentOperations: AgentOperations = {
             ? round3(existing.rotation)
             : 0
 
+      const assetObj =
+        existing.asset && typeof existing.asset === 'object'
+          ? (existing.asset as Record<string, unknown>)
+          : null
+      const assetDims =
+        Array.isArray(assetObj?.dimensions) && assetObj.dimensions.length === 3
+          ? assetObj.dimensions.map((v) => Number(v))
+          : null
+      const existingScale =
+        Array.isArray(existing.scale) && existing.scale.length === 3
+          ? existing.scale.map((v) =>
+              typeof v === 'number' && Number.isFinite(v) && Math.abs(v) > 0 ? Math.abs(v) : 1,
+            )
+          : [1, 1, 1]
+      const baseW = assetDims && Number.isFinite(assetDims[0]) && assetDims[0]! > 0 ? assetDims[0]! : spec.dimensions[0]
+      const baseH = assetDims && Number.isFinite(assetDims[1]) && assetDims[1]! > 0 ? assetDims[1]! : spec.dimensions[1]
+      const baseD = assetDims && Number.isFinite(assetDims[2]) && assetDims[2]! > 0 ? assetDims[2]! : spec.dimensions[2]
+
       const newId = nextNodeId('mititm', simulated)
       simulated[newId] = { id: newId }
       const newNode = {
+        object: 'node',
         id: newId,
         type: 'mit-assets:item',
         name:
           typeof existing.name === 'string' && existing.name.trim() ? existing.name : spec.name,
         parentId,
         visible: existing.visible !== false,
+        metadata: {},
         slug: spec.slug,
         category: spec.category,
         position: pos,
         rotation: rotY,
-        widthM: spec.dimensions[0],
-        heightM: spec.dimensions[1],
-        depthM: spec.dimensions[2],
+        widthM: clampBounded(baseW * existingScale[0]!, spec.dimensions[0], 0.04, 20),
+        heightM: clampBounded(baseH * existingScale[1]!, spec.dimensions[1], 0.01, 20),
+        depthM: clampBounded(baseD * existingScale[2]!, spec.dimensions[2], 0.02, 20),
         accentColor: '#5c7285',
         quantity: 1,
         license: 'MIT',

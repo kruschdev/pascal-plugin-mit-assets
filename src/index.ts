@@ -112,7 +112,7 @@ export const mitAssetsChatExtension: PluginChatExtension = {
 export function configureMitAssetsViewer(baseUrl = ''): void {
   const base = normalizeBaseUrl(baseUrl)
   configureViewer({
-    assetsBaseUrl: base || '/',
+    assetsBaseUrl: base,
     sfxBaseUrl: `${base}/audios/sfx`,
   })
 }

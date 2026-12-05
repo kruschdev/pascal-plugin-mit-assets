@@ -198,9 +198,15 @@ export function auditSceneMitProvenance(
     // Check asset.src on Pascal `item` nodes
     const asset = node.asset && typeof node.asset === 'object' ? (node.asset as Record<string, unknown>) : null
     const src = typeof asset?.src === 'string' ? asset.src : typeof node.src === 'string' ? node.src : null
+    const normalizedBase = normalizeBaseUrl(mitBaseUrl)
     if (src) {
-      const slug = extractItemSlugFromUrl(src)
+      const cleanSrc = src.split(/[?#]/, 1)[0] ?? src
+      const slug = extractItemSlugFromUrl(cleanSrc)
       const matched = slug ? getMitItemSpec(slug) : undefined
+      if (normalizedBase && matched && cleanSrc === resolveMitItemUrl(matched.slug, normalizedBase)) {
+        mitCleanCount += 1
+        continue
+      }
       if (SUPABASE_HOST_RE.test(src)) {
         if (matched) {
           replaceableCount += 1
@@ -211,7 +217,7 @@ export function auditSceneMitProvenance(
             code: 'EXTERNAL_SUPABASE_ASSET',
             currentUrl: src,
             matchedSlug: matched.slug,
-            mitReplacementUrl: resolveMitItemUrl(matched.slug, mitBaseUrl),
+            mitReplacementUrl: resolveMitItemUrl(matched.slug, normalizedBase),
             message: `Item references Pascal hosted Supabase GLB (${matched.slug}); replace with clean-room MIT asset or mit-assets:item node.`,
           })
         } else {
@@ -234,7 +240,7 @@ export function auditSceneMitProvenance(
           code: 'BUNDLED_UNLICENSED_ITEM',
           currentUrl: src,
           matchedSlug: matched.slug,
-          mitReplacementUrl: resolveMitItemUrl(matched.slug, mitBaseUrl),
+          mitReplacementUrl: resolveMitItemUrl(matched.slug, normalizedBase),
           message: `Bundled /items/${matched.slug}/model.glb requires MIT asset pack swap in public/ (issue #1327).`,
         })
       }
@@ -252,17 +258,32 @@ export function auditSceneMitProvenance(
       if (albedo) {
         const pack = extractMaterialPackFromUrl(albedo)
         if (pack && MATERIAL_PACK_SET.has(pack)) {
-          replaceableCount += 1
-          findings.push({
-            nodeId,
-            nodeType,
-            severity: 'warning',
-            code: 'BUNDLED_UNLICENSED_MATERIAL',
-            currentUrl: albedo,
-            matchedSlug: pack,
-            mitReplacementUrl: `${normalizeBaseUrl(mitBaseUrl)}${albedo.startsWith('/') ? albedo : `/${albedo}`}`,
-            message: `Material pack "${pack}" has a 1:1 clean-room MIT procedural replacement.`,
-          })
+          const cleanAlbedo = albedo.split(/[?#]/, 1)[0] ?? albedo
+          if (
+            normalizedBase &&
+            cleanAlbedo.toLowerCase().startsWith(`${normalizedBase.toLowerCase()}/material/`)
+          ) {
+            mitCleanCount += 1
+          } else {
+            const matIdx = cleanAlbedo.toLowerCase().indexOf('/material/')
+            const relAlbedo =
+              matIdx >= 0
+                ? `/material/${cleanAlbedo.slice(matIdx + '/material/'.length)}`
+                : cleanAlbedo.startsWith('/')
+                  ? cleanAlbedo
+                  : `/${cleanAlbedo}`
+            replaceableCount += 1
+            findings.push({
+              nodeId,
+              nodeType,
+              severity: 'warning',
+              code: 'BUNDLED_UNLICENSED_MATERIAL',
+              currentUrl: albedo,
+              matchedSlug: pack,
+              mitReplacementUrl: `${normalizedBase}${relAlbedo}`,
+              message: `Material pack "${pack}" has a 1:1 clean-room MIT procedural replacement.`,
+            })
+          }
         }
       }
     }

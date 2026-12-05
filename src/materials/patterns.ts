@@ -1363,8 +1363,8 @@ function evaluatePattern(
  * roughness, ambient occlusion, metallic) as RGBA8 buffers for any `MitMaterialSpec`.
  */
 export function synthesizeMaterialPack(spec: MitMaterialSpec, size = 512): SynthesizedMaterialMaps {
-  if (!Number.isInteger(size) || size < 4) {
-    throw new RangeError(`Material texture size must be an integer >= 4, got ${size}`)
+  if (!Number.isInteger(size) || size < 4 || size > 4096) {
+    throw new RangeError(`Material texture size must be an integer in 4..4096, got ${size}`)
   }
 
   const width = size

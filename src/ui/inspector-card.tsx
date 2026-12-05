@@ -77,7 +77,7 @@ export default function MitAssetsInspectorCard({ node }: { node?: AnyNode }) {
             value={widthM}
             onChange={(e) => {
               const v = Number(e.target.value)
-              if (Number.isFinite(v) && v >= 0.04) patch({ widthM: v })
+              if (Number.isFinite(v) && v >= 0.04 && v <= 20) patch({ widthM: v })
             }}
             style={{ padding: 4, borderRadius: 4, border: '1px solid #3f3f46', background: 'transparent' }}
           />
@@ -92,7 +92,7 @@ export default function MitAssetsInspectorCard({ node }: { node?: AnyNode }) {
             value={heightM}
             onChange={(e) => {
               const v = Number(e.target.value)
-              if (Number.isFinite(v) && v >= 0.01) patch({ heightM: v })
+              if (Number.isFinite(v) && v >= 0.01 && v <= 20) patch({ heightM: v })
             }}
             style={{ padding: 4, borderRadius: 4, border: '1px solid #3f3f46', background: 'transparent' }}
           />
@@ -107,7 +107,7 @@ export default function MitAssetsInspectorCard({ node }: { node?: AnyNode }) {
             value={depthM}
             onChange={(e) => {
               const v = Number(e.target.value)
-              if (Number.isFinite(v) && v >= 0.02) patch({ depthM: v })
+              if (Number.isFinite(v) && v >= 0.02 && v <= 20) patch({ depthM: v })
             }}
             style={{ padding: 4, borderRadius: 4, border: '1px solid #3f3f46', background: 'transparent' }}
           />

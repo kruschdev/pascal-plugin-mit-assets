@@ -30,7 +30,9 @@ export default function MitAssetsScheduleView() {
             color: '#fff',
           }}
         >
-          {audit.commercialReady ? 'COMMERCIAL MIT READY' : `${audit.replaceableCount} NON-MIT ASSETS DETECTED`}
+          {audit.commercialReady
+            ? 'COMMERCIAL MIT READY'
+            : `${audit.replaceableCount + audit.unmappedCount} NON-MIT ASSETS DETECTED`}
         </span>
       </div>
 
@@ -71,13 +73,15 @@ export default function MitAssetsScheduleView() {
               </td>
             </tr>
           ) : (
-            audit.findings.map((f) => (
-              <tr key={`${f.nodeId}-${f.code}`} style={{ borderBottom: '1px solid #27272a' }}>
+            audit.findings.map((f, idx) => (
+              <tr key={`${f.nodeId}-${f.code}-${f.currentUrl}-${idx}`} style={{ borderBottom: '1px solid #27272a' }}>
                 <td style={{ padding: 8 }}>{f.nodeId}</td>
                 <td style={{ padding: 8 }}>{f.code}</td>
                 <td style={{ padding: 8 }}>{f.matchedSlug ?? '—'}</td>
                 <td style={{ padding: 8, wordBreak: 'break-all' }}>{f.currentUrl}</td>
-                <td style={{ padding: 8 }}>{f.mitReplacementUrl ?? 'Procedural MIT'}</td>
+                <td style={{ padding: 8 }}>
+                  {f.mitReplacementUrl ?? (f.code === 'MIT_PROCEDURAL_NODE' ? 'Procedural MIT' : '—')}
+                </td>
               </tr>
             ))
           )}

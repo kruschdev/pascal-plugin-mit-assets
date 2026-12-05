@@ -46,7 +46,7 @@ function clampDim(value: number | undefined, fallback: number, min = 0.01, max =
 export function buildMitItemCad(slugOrId: string, options: MitCadBuildOptions = {}): THREE.Group {
   const spec = getMitItemSpec(slugOrId)
   const slug = spec?.slug ?? slugOrId
-  const builder = ALL_MIT_ITEM_BUILDERS[slug]
+  const builder = Object.hasOwn(ALL_MIT_ITEM_BUILDERS, slug) ? ALL_MIT_ITEM_BUILDERS[slug] : undefined
   if (!builder) {
     throw new Error(`No clean-room MIT CAD builder registered for slug "${slugOrId}".`)
   }
@@ -73,8 +73,8 @@ function escapeXml(text: string): string {
  * Generate a crisp architectural 2D top-down plan SVG (`128x128`) for any item slug.
  */
 export function renderFloorPlanSvg(slug: string, widthM: number, depthM: number): string {
-  const safeW = Math.max(0.05, widthM)
-  const safeD = Math.max(0.05, depthM)
+  const safeW = clampDim(widthM, 0.8, 0.05, 30)
+  const safeD = clampDim(depthM, 0.8, 0.05, 30)
   const pad = 14
   const maxSpan = 128 - pad * 2
   const scale = Math.min(maxSpan / safeW, maxSpan / safeD)

@@ -3847,11 +3847,13 @@ export const MIT_MATERIAL_SKU_CROSSWALK: Readonly<Record<string, MitMaterialSkuR
 } as const
 
 export function getMitItemSku(slug: string): MitItemSkuRecord | undefined {
-  return MIT_ITEM_SKU_CROSSWALK[slug]
+  return Object.hasOwn(MIT_ITEM_SKU_CROSSWALK, slug) ? MIT_ITEM_SKU_CROSSWALK[slug] : undefined
 }
 
 export function getMitMaterialSku(materialId: string): MitMaterialSkuRecord | undefined {
-  return MIT_MATERIAL_SKU_CROSSWALK[materialId]
+  return Object.hasOwn(MIT_MATERIAL_SKU_CROSSWALK, materialId)
+    ? MIT_MATERIAL_SKU_CROSSWALK[materialId]
+    : undefined
 }
 
 export function getSkuCrosswalkStats() {

@@ -5,6 +5,7 @@
  *   pascal-mit-assets summary           Print MIT asset pack coverage summary
  *   pascal-mit-assets build [out-dir]   Generate the full 1:1 drop-in MIT public/ directory
  */
+import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getMitAssetInventorySummary } from '../src/audit'
@@ -19,8 +20,10 @@ if (cmd === 'summary' || cmd === '--help' || cmd === '-h') {
 
 if (cmd === 'build') {
   const outArg = args[1] ?? 'out/public'
-  const rootDir = fileURLToPath(new URL('..', import.meta.url))
-  const scriptPath = path.join(rootDir, 'scripts', 'build-assets.ts')
+  const baseDir = fileURLToPath(new URL('..', import.meta.url))
+  const compiledScript = path.join(baseDir, 'scripts', 'build-assets.js')
+  const sourceScript = path.join(baseDir, 'scripts', 'build-assets.ts')
+  const scriptPath = fs.existsSync(compiledScript) ? compiledScript : sourceScript
   const proc = Bun.spawnSync(['bun', scriptPath, '--out', path.resolve(outArg)], {
     stdio: ['inherit', 'inherit', 'inherit'],
   })

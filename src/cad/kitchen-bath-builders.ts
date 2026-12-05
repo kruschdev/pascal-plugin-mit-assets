@@ -101,16 +101,16 @@ function addShowerColumn(
   col.position.set(x, baseY, z)
   col.rotation.y = angleY
   // Wall thermostatic mixer bar + twin knobs
-  addCyl(g, 0.018, 0.018, 0.22, 0, colH * 0.5, 0.04, p.metalChrome, 12, [0, 0, Math.PI / 2])
-  addCyl(g, 0.022, 0.022, 0.036, -0.1, colH * 0.5, 0.04, p.metalBrushed, 10, [0, 0, Math.PI / 2])
-  addCyl(g, 0.022, 0.022, 0.036, 0.1, colH * 0.5, 0.04, p.metalBrushed, 10, [0, 0, Math.PI / 2])
+  addCyl(col, 0.018, 0.018, 0.22, 0, colH * 0.5, 0.04, p.metalChrome, 12, [0, 0, Math.PI / 2])
+  addCyl(col, 0.022, 0.022, 0.036, -0.1, colH * 0.5, 0.04, p.metalBrushed, 10, [0, 0, Math.PI / 2])
+  addCyl(col, 0.022, 0.022, 0.036, 0.1, colH * 0.5, 0.04, p.metalBrushed, 10, [0, 0, Math.PI / 2])
   // Vertical chrome riser pipe
-  addCyl(g, 0.012, 0.012, colH * 0.56, 0, colH * 0.72, 0.04, p.metalChrome, 10)
+  addCyl(col, 0.012, 0.012, colH * 0.56, 0, colH * 0.72, 0.04, p.metalChrome, 10)
   // Horizontal overhead shower arm + wide rainfall shower head disc
-  addCyl(g, 0.011, 0.011, 0.26, 0, colH * 0.99, 0.16, p.metalChrome, 10, [Math.PI / 2, 0, 0])
-  addCyl(g, 0.11, 0.115, 0.018, 0, colH * 0.96, 0.28, p.metalChrome, 20)
+  addCyl(col, 0.011, 0.011, 0.26, 0, colH * 0.99, 0.16, p.metalChrome, 10, [Math.PI / 2, 0, 0])
+  addCyl(col, 0.11, 0.115, 0.018, 0, colH * 0.96, 0.28, p.metalChrome, 20)
   // Handheld wand docked on riser
-  addCyl(g, 0.014, 0.01, 0.18, 0.075, colH * 0.64, 0.06, p.metalBrushed, 10, [0.15, 0, 0])
+  addCyl(col, 0.014, 0.01, 0.18, 0.075, colH * 0.64, 0.06, p.metalBrushed, 10, [0.15, 0, 0])
   g.add(col)
 }
 
@@ -607,8 +607,8 @@ export const KITCHEN_BATH_BUILDERS: Record<string, SlugBuilderFn> = {
     const knife = new THREE.Group()
     knife.position.set(w * 0.08, boardH + 0.014, d * 0.06)
     knife.rotation.y = 0.26
-    addBox(g, 0.034, 0.006, d * 0.44, 0, 0, -d * 0.1, p.metalChrome)
-    addRoundedRectExtrude(g, 0.024, d * 0.26, 0.022, 0.008, 0, 0.006, d * 0.22, p.woodDark)
+    addBox(knife, 0.034, 0.006, d * 0.44, 0, 0, -d * 0.1, p.metalChrome)
+    addRoundedRectExtrude(knife, 0.024, d * 0.26, 0.022, 0.008, 0, 0.006, d * 0.22, p.woodDark)
     g.add(knife)
     return g
   },

@@ -10,6 +10,7 @@ import {
   MIT_SFX_SPECS,
   type MitItemCategory,
 } from '../manifest'
+import { MitAssetsItemNode } from '../nodes/mit-item'
 
 const CATEGORIES: readonly (MitItemCategory | 'all')[] = [
   'all',
@@ -45,6 +46,13 @@ export default function MitAssetsHostPanel() {
     )
   }, [query])
 
+  const filteredSfx = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return MIT_SFX_SPECS.filter((s) =>
+      !q ? true : `${s.id} ${s.file} ${s.group}`.toLowerCase().includes(q),
+    )
+  }, [query])
+
   const placeItem = (slug: string) => {
     const spec = MIT_ITEM_SPECS.find((s) => s.slug === slug)
     if (!spec) return
@@ -55,22 +63,25 @@ export default function MitAssetsHostPanel() {
     const levelId = levelEntry[0] as AnyNode['id']
     let idx = 1
     while (Object.hasOwn(nodes, `mititm_${idx}`)) idx += 1
-    const newNode = {
+    const newNode = MitAssetsItemNode.parse({
+      object: 'node',
       id: `mititm_${idx}`,
       type: 'mit-assets:item',
       name: spec.name,
       parentId: levelId,
       visible: true,
+      metadata: {},
       slug: spec.slug,
       category: spec.category,
       position: [0, 0, 0],
       rotation: 0,
-      widthM: spec.dimensions[0],
-      heightM: spec.dimensions[1],
-      depthM: spec.dimensions[2],
+      widthM: Math.min(20, Math.max(0.04, spec.dimensions[0])),
+      heightM: Math.min(20, Math.max(0.01, spec.dimensions[1])),
+      depthM: Math.min(20, Math.max(0.02, spec.dimensions[2])),
       accentColor: '#5c7285',
+      quantity: 1,
       license: 'MIT',
-    } as unknown as AnyNode
+    }) as unknown as AnyNode
 
     runAsSingleSceneHistoryStep(useScene, () => {
       createNodes([{ node: newNode, parentId: levelId }])
@@ -90,7 +101,9 @@ export default function MitAssetsHostPanel() {
             color: '#fff',
           }}
         >
-          {audit.commercialReady ? '100% MIT Ready' : `${audit.replaceableCount} Replaceable`}
+          {audit.commercialReady
+            ? '100% MIT Ready'
+            : `${audit.replaceableCount + audit.unmappedCount} Non-MIT`}
         </span>
       </div>
 
@@ -227,7 +240,7 @@ export default function MitAssetsHostPanel() {
 
       {tab === 'sfx' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 440, overflowY: 'auto' }}>
-          {MIT_SFX_SPECS.map((sfx) => (
+          {filteredSfx.map((sfx) => (
             <div
               key={sfx.id}
               style={{
