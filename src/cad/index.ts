@@ -183,11 +183,14 @@ export function renderFloorPlanSvg(slug: string, widthM: number, depthM: number)
   // 4. Bathtub / Tub (outer rim + recessed oval soaking basin + drain + faucet)
   else if (s === 'bathtub' || s === 'tub') {
     drawFrontTick = false
+    const inset = Math.min(7, rw * 0.22, rd * 0.22)
+    const innerW = Math.max(2, rw - inset * 2)
+    const innerH = Math.max(2, rd - inset * 2)
     parts.push(
-      `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="${s === 'bathtub' ? 14 : 4}" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.4"/>`,
-      `<rect x="${f(x + 7)}" y="${f(y + 7)}" width="${f(rw - 14)}" height="${f(rd - 14)}" rx="${Math.min(18, (rd - 14) / 2).toFixed(1)}" fill="#ffffff" stroke="${strokeDetail}" stroke-width="1.6"/>`,
-      `<circle cx="${f(x + rw * 0.72)}" cy="64" r="3.5" fill="none" stroke="${strokeMain}" stroke-width="1.8"/>`,
-      `<line x1="${f(x + rw - 2)}" y1="64" x2="${f(x + rw - 14)}" y2="64" stroke="${strokeMain}" stroke-width="2.4" stroke-linecap="round"/>`,
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="${f(Math.min(s === 'bathtub' ? 14 : 4, rw / 2, rd / 2))}" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.4"/>`,
+      `<rect x="${f(x + inset)}" y="${f(y + inset)}" width="${f(innerW)}" height="${f(innerH)}" rx="${f(Math.min(18, innerW / 2, innerH / 2))}" fill="#ffffff" stroke="${strokeDetail}" stroke-width="1.6"/>`,
+      `<circle cx="${f(x + rw * 0.72)}" cy="64" r="${f(Math.min(3.5, innerW * 0.2, innerH * 0.2))}" fill="none" stroke="${strokeMain}" stroke-width="1.8"/>`,
+      `<line x1="${f(x + rw - 2)}" y1="64" x2="${f(x + rw - Math.min(14, rw * 0.4))}" y2="64" stroke="${strokeMain}" stroke-width="2.4" stroke-linecap="round"/>`,
     )
   }
   // 5. Toilet (rear cistern tank + oval bowl + inner seat)
@@ -404,15 +407,19 @@ export function renderFloorPlanSvg(slug: string, widthM: number, depthM: number)
   // 16. Pool Table (outer wood rail + inner felt + 6 pockets)
   else if (s === 'pool-table') {
     drawFrontTick = false
+    const rail = Math.min(7, rw * 0.22, rd * 0.22)
+    const feltW = Math.max(2, rw - rail * 2)
+    const feltH = Math.max(2, rd - rail * 2)
+    const pocketR = Math.min(3.4, rail * 0.7)
     parts.push(
       `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="5" fill="${fillAccent}" stroke="${strokeMain}" stroke-width="2.2"/>`,
-      `<rect x="${f(x + 7)}" y="${f(y + 7)}" width="${f(rw - 14)}" height="${f(rd - 14)}" rx="2" fill="${fillBase}" stroke="${strokeDetail}" stroke-width="1.4"/>`,
+      `<rect x="${f(x + rail)}" y="${f(y + rail)}" width="${f(feltW)}" height="${f(feltH)}" rx="2" fill="${fillBase}" stroke="${strokeDetail}" stroke-width="1.4"/>`,
     )
     for (const [px, py] of [
-      [x + 7, y + 7], [x + rw - 7, y + 7], [x + 7, y + rd - 7],
-      [x + rw - 7, y + rd - 7], [x + 7, 64], [x + rw - 7, 64],
+      [x + rail, y + rail], [x + rw - rail, y + rail], [x + rail, y + rd - rail],
+      [x + rw - rail, y + rd - rail], [x + rail, 64], [x + rw - rail, 64],
     ] as const) {
-      parts.push(`<circle cx="${f(px)}" cy="${f(py)}" r="3.4" fill="${strokeMain}"/>`)
+      parts.push(`<circle cx="${f(px)}" cy="${f(py)}" r="${f(pocketR)}" fill="${strokeMain}"/>`)
     }
   }
   // 17. Piano (cabinet + projecting front keyboard strip with key dividers)

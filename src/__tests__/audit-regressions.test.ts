@@ -498,4 +498,22 @@ describe('Phase 1-3 /audit-fix Regressions', () => {
     }
     expect(normalDiffs).toBeGreaterThan(500)
   })
+
+  it('Round 5: renders valid positive-dimension architectural floor-plan SVGs across all 155 slugs even at extreme aspect ratios', () => {
+    const cases: ReadonlyArray<readonly [number, number]> = [
+      [0.01, 0.01],
+      [0.05, 5],
+      [5, 0.05],
+      [Number.NaN, Number.POSITIVE_INFINITY],
+    ]
+    for (const spec of MIT_ITEM_SPECS) {
+      for (const [w, d] of [[spec.dimensions[0], spec.dimensions[2]] as const, ...cases]) {
+        const svg = renderFloorPlanSvg(spec.slug, w, d)
+        expect(svg).toContain('<svg')
+        expect(svg).not.toContain('NaN')
+        expect(svg).not.toContain('Infinity')
+        expect(svg).not.toMatch(/\b(?:width|height|r|rx|ry)="-[^"]+"/)
+      }
+    }
+  })
 })

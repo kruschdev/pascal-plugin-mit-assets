@@ -8,7 +8,7 @@ Every `.glb`, `.ktx2`, `.webp`, `.svg`, `.hdr`, and `.mp3` is deterministically 
 
 | Asset Group (`apps/editor/public/`) | Count | Generator | Output Format | License |
 |---|---:|---|---|---|
-| **3D Items (`items/*`)** | **155** (`145` public + `10` catalog-only; `111` GLB-backed `CATALOG_ITEMS`) | Procedural Three.js CAD builders (`src/cad/`) | `model.glb`, `thumbnail.webp`, `floor-plan.svg` | MIT |
+| **3D Items (`items/*`)** | **155** (`145` public + `10` catalog-only; `111` GLB-backed `CATALOG_ITEMS`) | Procedural Three.js CAD builders (`src/cad/`) + 2×2 SSAA Z-buffered thumbnail rasterizer + 2D architectural CAD plan symbols | `model.glb`, `thumbnail.webp`, `floor-plan.svg` | MIT |
 | **PBR Material Packs (`material/*`)** | **68 packs** across 8 categories (`36` tileable patterns) | Periodic value noise / fBM / Voronoi + Sobel normals + AO (`src/materials/`) | ZSTD-compressed RGBA8 `.ktx2` (`258` files) + legacy `.webp` + `_thumb.webp` | MIT |
 | **Audio SFX (`audios/sfx/*`)** | **38 cues** (UI, editor, doors, seamless terrain loops, status chimes) | Deterministic Float32 DSP synthesis + `ffmpeg` (`src/sfx/`) | `128 kbps` mono `.mp3` | MIT |
 | **Environment HDRI (`hdri/*`)** | **1 sky dome** (`venice_sunset_1k.hdr`) | Preetham-style golden-hour sunset dome (`src/hdri/`) | `1024 × 512` RLE Radiance RGBE `.hdr` | MIT |
@@ -60,7 +60,7 @@ import {
 ## Verification
 
 ```bash
-# TypeScript strict check + 32 unit tests + 7/7 entry boundary gates + production dist/ build
+# TypeScript strict check + 51 unit tests + 7/7 entry boundary gates + production dist/ build
 bun run check
 
 # Full binary asset pack build + Three.js GLTFLoader, HDRLoader, ktx-parse & ffmpeg decode verification
