@@ -1,0 +1,134 @@
+{
+  "name": "@kruschdev/pascal-plugin-mit-assets",
+  "version": "0.1.0",
+  "description": "100% clean-room MIT asset replacement plugin & static public/ asset pack generator for Pascal Editor (pascalorg/editor#1327): 155 parametric 3D GLB models, 68 procedural PBR material packs (.ktx2 + .webp), 38 synthesized DSP SFX cues (.mp3), and procedural Radiance RGBE sunset HDRI.",
+  "author": "Kevin Ruschman <kruschdev@users.noreply.github.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kruschdev/pascal-plugin-mit-assets.git"
+  },
+  "homepage": "https://github.com/kruschdev/pascal-plugin-mit-assets",
+  "bugs": {
+    "url": "https://github.com/kruschdev/pascal-plugin-mit-assets/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "pascal-mit-assets": "./dist/bin/pascal-mit-assets.js"
+  },
+  "exports": {
+    ".": {
+      "bun": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./src/index.ts"
+    },
+    "./render": {
+      "bun": "./src/render.ts",
+      "types": "./dist/render.d.ts",
+      "import": "./dist/render.js",
+      "default": "./src/render.ts"
+    },
+    "./cad": {
+      "bun": "./src/cad/index.ts",
+      "types": "./dist/cad/index.d.ts",
+      "import": "./dist/cad/index.js",
+      "default": "./src/cad/index.ts"
+    },
+    "./materials": {
+      "bun": "./src/materials/index.ts",
+      "types": "./dist/materials/index.d.ts",
+      "import": "./dist/materials/index.js",
+      "default": "./src/materials/index.ts"
+    },
+    "./sfx": {
+      "bun": "./src/sfx/index.ts",
+      "types": "./dist/sfx/index.d.ts",
+      "import": "./dist/sfx/index.js",
+      "default": "./src/sfx/index.ts"
+    },
+    "./hdri": {
+      "bun": "./src/hdri/index.ts",
+      "types": "./dist/hdri/index.d.ts",
+      "import": "./dist/hdri/index.js",
+      "default": "./src/hdri/index.ts"
+    },
+    "./agent-tools": {
+      "bun": "./src/agent-tools.ts",
+      "types": "./dist/agent-tools.d.ts",
+      "import": "./dist/agent-tools.js",
+      "default": "./src/agent-tools.ts"
+    },
+    "./agent-operations": {
+      "bun": "./src/agent-operations.ts",
+      "types": "./dist/agent-operations.d.ts",
+      "import": "./dist/agent-operations.js",
+      "default": "./src/agent-operations.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/__tests__",
+    "ASSETS.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "NODE_ENV=production bun scripts/build-dist.ts",
+    "check-types": "tsc --noEmit",
+    "test": "bun test src",
+    "check:render": "bun scripts/check-render-entry.ts",
+    "build:assets": "bun scripts/build-assets.ts",
+    "verify:assets": "bun scripts/verify-assets.ts",
+    "check": "bun run check-types && bun test && bun run check:render && bun run build"
+  },
+  "dependencies": {
+    "ktx-parse": "^0.7.1"
+  },
+  "peerDependencies": {
+    "@pascal-app/core": ">=1.0.0 <2",
+    "@pascal-app/editor": ">=1.0.0 <2",
+    "@pascal-app/viewer": ">=1.0.0 <2",
+    "react": "^18 || ^19",
+    "three": ">=0.185 <1",
+    "zod": "^4",
+    "zustand": "^5"
+  },
+  "devDependencies": {
+    "@pascal-app/core": "1.1.6",
+    "@pascal-app/editor": "1.1.6",
+    "@pascal-app/viewer": "1.1.6",
+    "@types/blob-stream": "^0.1.33",
+    "@types/bun": "^1.3.5",
+    "@types/node": "^22.19.12",
+    "@types/pdfkit": "^0.17.7",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@types/three": "^0.187.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.34.2",
+    "three": "^0.187.0",
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "keywords": [
+    "pascal",
+    "pascal-plugin",
+    "mit",
+    "assets",
+    "glb",
+    "ktx2",
+    "pbr",
+    "hdri",
+    "sfx",
+    "procedural",
+    "3d",
+    "clean-room"
+  ]
+}
