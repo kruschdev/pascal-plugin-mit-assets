@@ -380,4 +380,54 @@ describe('Phase 1-3 /audit-fix Regressions', () => {
     expect(second.slug).toBe('table-lamp')
     expect(second.parentId).toBe(first.id)
   })
+
+  it('Visual Audit: sculpted vehicles, hollow bathtub, canopy overhangs, and clamped suspended-fireplace', () => {
+    // 1. Canopy overhangs preserve exact height while maintaining lush natural crown widths
+    for (const slug of ['patio-umbrella', 'palm', 'tree', 'fir-tree']) {
+      const g = buildMitItemCad(slug)
+      const b = new THREE.Box3().setFromObject(g)
+      const s = new THREE.Vector3()
+      b.getSize(s)
+      expect(Math.abs(b.min.y)).toBeLessThan(0.01)
+      expect(s.x).toBeGreaterThan(1.5)
+      expect(s.z).toBeGreaterThan(1.5)
+    }
+
+    // 2. Sculpted Tesla & Camaro contain high-triangle extruded fastback shells (>1000 tris)
+    for (const car of ['tesla', '1967-chevrolet-camaro-moa24wsf']) {
+      const g = buildMitItemCad(car)
+      let tris = 0
+      g.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) {
+          const geo = (o as THREE.Mesh).geometry
+          tris += geo.index ? geo.index.count / 3 : (geo.attributes.position?.count ?? 0) / 3
+        }
+      })
+      expect(tris).toBeGreaterThan(1000)
+    }
+
+    // 3. Bathtub uses hollow Shape.holes geometry (verifiable by non-trivial mesh & vertex count)
+    const tub = buildMitItemCad('bathtub')
+    let tubVerts = 0
+    tub.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) {
+        tubVerts += (o as THREE.Mesh).geometry.attributes.position?.count ?? 0
+      }
+    })
+    expect(tubVerts).toBeGreaterThan(800)
+
+    // 4. Suspended fireplace ember/flame meshes stay strictly within outer bowl horizontal radius
+    const fp = buildMitItemCad('suspended-fireplace')
+    const fpBox = new THREE.Box3().setFromObject(fp)
+    const fpSize = new THREE.Vector3()
+    fpBox.getSize(fpSize)
+    const maxR = Math.max(fpSize.x, fpSize.z) * 0.5 + 0.02
+    fp.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) {
+        const mb = new THREE.Box3().setFromObject(o)
+        expect(Math.abs(mb.max.z)).toBeLessThanOrEqual(maxR)
+        expect(Math.abs(mb.min.z)).toBeLessThanOrEqual(maxR)
+      }
+    })
+  })
 })

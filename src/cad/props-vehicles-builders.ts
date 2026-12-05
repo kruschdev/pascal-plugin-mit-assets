@@ -18,7 +18,7 @@ import {
 } from './primitives'
 
 /**
- * Helper to add a 4-part wheel assembly (rubber tire, alloy rim, brake disc/hub, center cap).
+ * Helper to add a 4-part spoked wheel assembly (rubber tire, alloy rim, 5 spokes, brake hub).
  * Axis is 'x' when the car travels along Z (e.g. Tesla), or 'z' when the car travels along X (e.g. Camaro).
  */
 function addCarWheel(
@@ -33,20 +33,84 @@ function addCarWheel(
   chromeRim = false,
 ): void {
   const rot: [number, number, number] = axleAxis === 'x' ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]
-  addCyl(parent, radius, radius, tireW, x, y, z, p.rubberBlack, 20, rot)
-  addCyl(
+  const rimMat = chromeRim ? p.metalChrome : p.metalBrushed
+  addCyl(parent, radius, radius, tireW, x, y, z, p.rubberBlack, 24, rot)
+  addCyl(parent, radius * 0.72, radius * 0.72, tireW * 1.03, x, y, z, p.metalDark, 18, rot)
+  addTorus(
     parent,
-    radius * 0.66,
-    radius * 0.66,
-    tireW * 1.04,
-    x,
+    radius * 0.68,
+    radius * 0.06,
+    x + (axleAxis === 'x' ? Math.sign(x) * tireW * 0.48 : 0),
     y,
-    z,
-    chromeRim ? p.metalChrome : p.metalBrushed,
-    14,
-    rot,
+    z + (axleAxis === 'z' ? Math.sign(z) * tireW * 0.48 : 0),
+    rimMat,
+    axleAxis === 'x' ? [0, Math.PI / 2, 0] : [0, 0, 0],
   )
-  addCyl(parent, radius * 0.24, radius * 0.24, tireW * 1.08, x, y, z, p.metalDark, 10, rot)
+  // 5 turbine/rally spokes on outer face
+  const wheelGroup = new THREE.Group()
+  wheelGroup.position.set(
+    x + (axleAxis === 'x' ? Math.sign(x) * tireW * 0.51 : 0),
+    y,
+    z + (axleAxis === 'z' ? Math.sign(z) * tireW * 0.51 : 0),
+  )
+  if (axleAxis === 'x') wheelGroup.rotation.y = Math.PI / 2
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2
+    addBox(
+      wheelGroup,
+      radius * 0.13,
+      radius * 0.62,
+      tireW * 0.08,
+      Math.cos(a) * radius * 0.3,
+      Math.sin(a) * radius * 0.3,
+      0,
+      rimMat,
+      [0, 0, a - Math.PI / 2],
+    )
+  }
+  parent.add(wheelGroup)
+  addCyl(parent, radius * 0.22, radius * 0.22, tireW * 1.1, x, y, z, rimMat, 12, rot)
+}
+
+/**
+ * Extrude a 2D vehicle side profile along the car width with smooth chamfered shoulders.
+ * Points are in `(longitudinal, vertical)` coordinates; extruded symmetrically across `width`.
+ */
+function addCarProfileExtrude(
+  parent: THREE.Object3D,
+  pts: ReadonlyArray<readonly [number, number]>,
+  width: number,
+  bevelThickness: number,
+  bevelSize: number,
+  axis: 'z' | 'x',
+  mat: THREE.Material,
+): THREE.Mesh {
+  const shape = new THREE.Shape()
+  const [x0, y0] = pts[0]!
+  shape.moveTo(x0, y0)
+  for (let i = 1; i < pts.length; i++) {
+    const [px, py] = pts[i]!
+    shape.lineTo(px, py)
+  }
+  shape.closePath()
+
+  const coreW = Math.max(0.04, width - bevelThickness * 2)
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: coreW,
+    bevelEnabled: bevelThickness > 0 && bevelSize > 0,
+    bevelThickness,
+    bevelSize,
+    bevelSegments: 3,
+    curveSegments: 8,
+  })
+  geom.translate(0, 0, -coreW / 2)
+  const mesh = new THREE.Mesh(geom, mat)
+  if (axis === 'z') {
+    // Shape X maps to +Z (front of car), Shape Y stays +Y, extrusion Z maps to X (width)
+    mesh.rotation.y = -Math.PI / 2
+  }
+  parent.add(mesh)
+  return mesh
 }
 
 // ---------------------------------------------------------------------------
@@ -60,86 +124,110 @@ const buildTesla: SlugBuilderFn = (w, h, d, p) => {
   const carL = alongZ ? d : w
   const inner = new THREE.Group()
 
-  const wheelR = Math.min(h * 0.24, carL * 0.085)
-  const tireW = carW * 0.14
+  const wheelR = Math.min(h * 0.245, carL * 0.086)
+  const tireW = carW * 0.135
   const axleY = wheelR
-  const bodyBotY = wheelR * 0.62
+  const sillY = wheelR * 0.56
+  const bodyH = h - sillY
 
-  // Black aero undertray & rocker sill trim
-  addBox(inner, carW * 0.88, h * 0.08, carL * 0.9, 0, bodyBotY + h * 0.04, 0, p.plasticDark)
+  // Sculpted dark aerodynamic undertray & rocker sill skirt
+  addBox(inner, carW * 0.84, bodyH * 0.08, carL * 0.84, 0, sillY + bodyH * 0.04, 0, p.plasticDark)
 
-  // Sculpted white EV crossover main body tub + sloped frunk hood + rear hatchback deck
-  addRoundedRectExtrude(
-    inner,
-    carW * 0.94,
-    carL * 0.94,
-    h * 0.36,
-    carW * 0.16,
-    0,
-    bodyBotY + h * 0.24,
-    0,
-    p.ceramicWhite,
-  )
-  // Smooth front aero nose & hood slope
-  addBox(
-    inner,
-    carW * 0.84,
-    h * 0.14,
-    carL * 0.28,
-    0,
-    bodyBotY + h * 0.36,
-    carL * 0.31,
-    p.ceramicWhite,
-    [0.2, 0, 0],
-  )
-  // Rear liftgate bumper fascia & diffuser
-  addBox(inner, carW * 0.86, h * 0.12, carL * 0.06, 0, bodyBotY + h * 0.08, -carL * 0.47, p.plasticDark)
+  // Sculpted fastback lower body shell (sleek Model 3 / Model Y side profile with beveled fenders)
+  const lowerPts: ReadonlyArray<readonly [number, number]> = [
+    [-carL * 0.45, sillY + bodyH * 0.04],
+    [-carL * 0.485, sillY + bodyH * 0.16],
+    [-carL * 0.49, sillY + bodyH * 0.36],
+    [-carL * 0.455, sillY + bodyH * 0.54],
+    [-carL * 0.34, sillY + bodyH * 0.6],
+    [carL * 0.22, sillY + bodyH * 0.55],
+    [carL * 0.38, sillY + bodyH * 0.46],
+    [carL * 0.475, sillY + bodyH * 0.32],
+    [carL * 0.49, sillY + bodyH * 0.16],
+    [carL * 0.455, sillY + bodyH * 0.04],
+  ]
+  addCarProfileExtrude(inner, lowerPts, carW * 0.94, carW * 0.08, bodyH * 0.055, 'z', p.ceramicWhite)
 
-  // Swept panoramic glasshouse cabin (dark pillars + raked windshield + fastback rear glass + glass roof)
-  const cabY = bodyBotY + h * 0.56
-  addRoundedRectExtrude(
-    inner,
-    carW * 0.78,
-    carL * 0.44,
-    h * 0.32,
-    carW * 0.14,
-    0,
-    cabY,
-    -carL * 0.04,
-    p.glass,
-  )
-  // Panoramic tinted roof & structural roof rails
-  addBox(inner, carW * 0.72, h * 0.045, carL * 0.38, 0, bodyBotY + h * 0.74, -carL * 0.04, p.plasticDark)
+  // Sculpted tapered fastback greenhouse cabin (narrower upper tumblehome + smooth arched coupe roof)
+  const cabinPts: ReadonlyArray<readonly [number, number]> = [
+    [-carL * 0.39, sillY + bodyH * 0.53],
+    [-carL * 0.25, sillY + bodyH * 0.84],
+    [-carL * 0.05, sillY + bodyH * 0.97],
+    [carL * 0.1, sillY + bodyH * 0.94],
+    [carL * 0.26, sillY + bodyH * 0.53],
+  ]
+  addCarProfileExtrude(inner, cabinPts, carW * 0.78, carW * 0.065, bodyH * 0.04, 'z', p.ceramicWhite)
+
+  // Panoramic dark tinted glass roof + raked windshield + fastback rear hatch glass (proud of cabin center, flanked by white rails)
+  const glassRoofPts: ReadonlyArray<readonly [number, number]> = [
+    [-carL * 0.375, sillY + bodyH * 0.56],
+    [-carL * 0.245, sillY + bodyH * 0.875],
+    [-carL * 0.045, sillY + bodyH * 1.0],
+    [carL * 0.105, sillY + bodyH * 0.975],
+    [carL * 0.275, sillY + bodyH * 0.56],
+  ]
+  addCarProfileExtrude(inner, glassRoofPts, carW * 0.68, carW * 0.025, bodyH * 0.022, 'z', p.glass)
+
+  // Flush dark side-window daylight opening (DLO) cleanly proud of cabin side tumblehome
+  const sideWinPts: ReadonlyArray<readonly [number, number]> = [
+    [-carL * 0.28, sillY + bodyH * 0.59],
+    [-carL * 0.19, sillY + bodyH * 0.81],
+    [-carL * 0.03, sillY + bodyH * 0.88],
+    [carL * 0.08, sillY + bodyH * 0.86],
+    [carL * 0.18, sillY + bodyH * 0.58],
+  ]
+  addCarProfileExtrude(inner, sideWinPts, carW * 0.825, carW * 0.01, bodyH * 0.012, 'z', p.glass)
+  // Gloss-black B-pillar divider bar on side glass
+  addBox(inner, carW * 0.84, bodyH * 0.27, carL * 0.024, 0, sillY + bodyH * 0.72, -carL * 0.04, p.plasticDark)
+
+  // Recessed dark wheel-well arch liners + subtle flared fender lips
   for (const sx of [-1, 1]) {
-    addBox(inner, carW * 0.04, h * 0.05, carL * 0.4, sx * carW * 0.36, bodyBotY + h * 0.73, -carL * 0.04, p.ceramicWhite)
+    for (const sz of [-0.305, 0.305]) {
+      addCyl(inner, wheelR * 1.12, wheelR * 1.12, tireW * 0.92, sx * carW * 0.4, axleY, sz * carL, p.plasticDark, 20, [
+        0,
+        0,
+        Math.PI / 2,
+      ])
+    }
   }
-  // Raked front windshield & fastback rear hatch glass
-  addBox(inner, carW * 0.74, h * 0.04, carL * 0.26, 0, cabY + h * 0.02, carL * 0.2, p.glass, [0.58, 0, 0])
-  addBox(inner, carW * 0.72, h * 0.04, carL * 0.26, 0, cabY + h * 0.01, -carL * 0.29, p.glass, [-0.52, 0, 0])
 
-  // Side wing mirrors & flush dark door handles
+  // Sculpted side wing mirrors on dark stalks + flush black door handles (proud of door panel)
   for (const sx of [-1, 1]) {
-    addBox(inner, carW * 0.12, h * 0.07, carL * 0.04, sx * carW * 0.5, bodyBotY + h * 0.44, carL * 0.14, p.ceramicWhite)
-    addBox(inner, carW * 0.02, h * 0.022, carL * 0.06, sx * carW * 0.48, bodyBotY + h * 0.34, carL * 0.04, p.metalDark)
-    addBox(inner, carW * 0.02, h * 0.022, carL * 0.06, sx * carW * 0.48, bodyBotY + h * 0.34, -carL * 0.14, p.metalDark)
+    addBox(inner, carW * 0.05, bodyH * 0.035, carL * 0.022, sx * carW * 0.45, sillY + bodyH * 0.56, carL * 0.14, p.plasticDark)
+    addRoundedRectExtrude(
+      inner,
+      carW * 0.095,
+      carL * 0.048,
+      bodyH * 0.065,
+      carL * 0.015,
+      sx * carW * 0.5,
+      sillY + bodyH * 0.59,
+      carL * 0.135,
+      p.ceramicWhite,
+    )
+    addBox(inner, carW * 0.018, bodyH * 0.02, carL * 0.055, sx * carW * 0.478, sillY + bodyH * 0.43, carL * 0.03, p.metalDark)
+    addBox(inner, carW * 0.018, bodyH * 0.02, carL * 0.055, sx * carW * 0.478, sillY + bodyH * 0.43, -carL * 0.14, p.metalDark)
   }
 
-  // Swept LED headlights, rear LED taillight bar & license plates
+  // Front lower aero intake grille, swept LED DRL headlights, rear diffuser & sleek LED taillight bar
+  addBox(inner, carW * 0.56, bodyH * 0.09, carL * 0.03, 0, sillY + bodyH * 0.11, carL * 0.485, p.plasticDark)
+  addBox(inner, carW * 0.78, bodyH * 0.12, carL * 0.04, 0, sillY + bodyH * 0.1, -carL * 0.482, p.plasticDark)
   for (const sx of [-1, 1]) {
-    addBox(inner, carW * 0.22, h * 0.065, carL * 0.05, sx * carW * 0.31, bodyBotY + h * 0.32, carL * 0.46, p.emissiveWarm, [
+    addBox(inner, carW * 0.21, bodyH * 0.055, carL * 0.045, sx * carW * 0.3, sillY + bodyH * 0.35, carL * 0.468, p.emissiveWarm, [
       0,
-      sx * -0.22,
+      sx * -0.26,
       0,
     ])
-    addBox(inner, carW * 0.24, h * 0.065, carL * 0.04, sx * carW * 0.32, bodyBotY + h * 0.38, -carL * 0.47, p.emissiveRed)
+    addBox(inner, carW * 0.22, bodyH * 0.06, carL * 0.035, sx * carW * 0.31, sillY + bodyH * 0.43, -carL * 0.486, p.emissiveRed)
   }
-  addBox(inner, carW * 0.62, h * 0.025, carL * 0.03, 0, bodyBotY + h * 0.38, -carL * 0.475, p.emissiveRed)
-  addBox(inner, carW * 0.22, h * 0.08, carL * 0.02, 0, bodyBotY + h * 0.2, -carL * 0.48, p.ceramicWhite)
+  addBox(inner, carW * 0.64, bodyH * 0.024, carL * 0.03, 0, sillY + bodyH * 0.43, -carL * 0.49, p.emissiveRed)
+  // Rear license plate recessed badge
+  addBox(inner, carW * 0.2, bodyH * 0.075, carL * 0.016, 0, sillY + bodyH * 0.26, -carL * 0.496, p.ceramicWhite)
 
   // 4 turbine alloy wheels
   for (const sx of [-1, 1]) {
-    for (const sz of [-0.3, 0.3]) {
-      addCarWheel(inner, wheelR, tireW, sx * (carW * 0.45), axleY, sz * carL, 'x', p, false)
+    for (const sz of [-0.305, 0.305]) {
+      addCarWheel(inner, wheelR, tireW, sx * (carW * 0.44), axleY, sz * carL, 'x', p, false)
     }
   }
 
@@ -157,78 +245,104 @@ const buildCamaro1967: SlugBuilderFn = (w, h, d, p) => {
   const inner = new THREE.Group()
 
   const wheelR = Math.min(h * 0.27, carL * 0.088)
-  const tireW = carW * 0.15
+  const tireW = carW * 0.145
   const axleY = wheelR
-  const bodyBotY = wheelR * 0.56
+  const sillY = wheelR * 0.52
+  const bodyH = h - sillY
 
   // Lower dark rocker panels & dual chrome rear exhaust pipes
-  addBox(inner, carL * 0.9, h * 0.09, carW * 0.86, 0, bodyBotY + h * 0.05, 0, p.metalDark)
+  addBox(inner, carL * 0.86, bodyH * 0.09, carW * 0.84, 0, sillY + bodyH * 0.05, 0, p.metalDark)
   for (const sz of [-0.26, 0.26]) {
-    addCyl(inner, h * 0.03, h * 0.03, carL * 0.08, -carL * 0.49, bodyBotY + h * 0.05, sz * carW, p.metalChrome, 10, [
+    addCyl(inner, h * 0.028, h * 0.028, carL * 0.08, -carL * 0.49, sillY + bodyH * 0.06, sz * carW, p.metalChrome, 10, [
       0,
       0,
       Math.PI / 2,
     ])
   }
 
-  // Classic long-hood, short-deck coupe lower body in muscle blue + white racing stripes
-  addRoundedRectExtrude(
-    inner,
-    carL * 0.94,
-    carW * 0.92,
-    h * 0.4,
-    carW * 0.1,
-    0,
-    bodyBotY + h * 0.26,
-    0,
-    p.paintBlue,
-  )
-  // Raised power-bulge hood + twin white racing stripes down hood & trunk
-  addBox(inner, carL * 0.34, h * 0.06, carW * 0.46, carL * 0.24, bodyBotY + h * 0.47, 0, p.paintBlue)
-  for (const sz of [-0.11, 0.11]) {
-    addBox(inner, carL * 0.38, h * 0.02, carW * 0.11, carL * 0.26, bodyBotY + h * 0.505, sz * carW, p.paintWhite)
-    addBox(inner, carL * 0.18, h * 0.02, carW * 0.11, -carL * 0.36, bodyBotY + h * 0.47, sz * carW, p.paintWhite)
+  // Classic long-hood, short-deck 1967 muscle coupe sculpted body profile
+  const bodyPts: ReadonlyArray<readonly [number, number]> = [
+    [-carL * 0.47, sillY + bodyH * 0.06],
+    [-carL * 0.49, sillY + bodyH * 0.22],
+    [-carL * 0.475, sillY + bodyH * 0.56],
+    [-carL * 0.28, sillY + bodyH * 0.58],
+    [carL * 0.14, sillY + bodyH * 0.59],
+    [carL * 0.46, sillY + bodyH * 0.53],
+    [carL * 0.49, sillY + bodyH * 0.32],
+    [carL * 0.47, sillY + bodyH * 0.08],
+  ]
+  addCarProfileExtrude(inner, bodyPts, carW * 0.92, carW * 0.055, bodyH * 0.04, 'x', p.paintBlue)
+
+  // Low-slung pony-car coupe greenhouse cabin (set rearward for classic proportions)
+  const cabinPts: ReadonlyArray<readonly [number, number]> = [
+    [-carL * 0.34, sillY + bodyH * 0.56],
+    [-carL * 0.2, sillY + bodyH * 0.96],
+    [carL * 0.01, sillY + bodyH * 0.98],
+    [carL * 0.14, sillY + bodyH * 0.57],
+  ]
+  addCarProfileExtrude(inner, cabinPts, carW * 0.78, carW * 0.045, bodyH * 0.03, 'x', p.paintBlue)
+
+  // Clean proud windshield + rear fastback glass + side windows (zero Z-fighting!)
+  const glassPts: ReadonlyArray<readonly [number, number]> = [
+    [-carL * 0.325, sillY + bodyH * 0.58],
+    [-carL * 0.215, sillY + bodyH * 0.91],
+    [carL * 0.015, sillY + bodyH * 0.93],
+    [carL * 0.138, sillY + bodyH * 0.59],
+  ]
+  addCarProfileExtrude(inner, glassPts, carW * 0.72, carW * 0.012, bodyH * 0.015, 'x', p.glass)
+  const sideWinPts: ReadonlyArray<readonly [number, number]> = [
+    [-carL * 0.25, sillY + bodyH * 0.62],
+    [-carL * 0.17, sillY + bodyH * 0.89],
+    [-carL * 0.01, sillY + bodyH * 0.9],
+    [carL * 0.09, sillY + bodyH * 0.62],
+  ]
+  addCarProfileExtrude(inner, sideWinPts, carW * 0.805, carW * 0.008, bodyH * 0.01, 'x', p.glass)
+
+  // Raised cowl power-bulge hood + twin proud white racing stripes (+0.012m clearance)
+  addBox(inner, carL * 0.3, bodyH * 0.065, carW * 0.44, carL * 0.28, sillY + bodyH * 0.615, 0, p.paintBlue)
+  for (const sz of [-0.115, 0.115]) {
+    addBox(inner, carL * 0.32, bodyH * 0.025, carW * 0.11, carL * 0.29, sillY + bodyH * 0.655, sz * carW, p.paintWhite)
+    addBox(inner, carL * 0.15, bodyH * 0.025, carW * 0.11, -carL * 0.39, sillY + bodyH * 0.605, sz * carW, p.paintWhite)
   }
 
-  // Low-slung coupe greenhouse cabin (set slightly rearward for classic pony-car proportions)
-  const cabX = -carL * 0.08
-  const cabY = bodyBotY + h * 0.62
-  addBox(inner, carL * 0.32, h * 0.3, carW * 0.76, cabX, cabY, 0, p.glass)
-  addBox(inner, carL * 0.3, h * 0.05, carW * 0.74, cabX, bodyBotY + h * 0.78, 0, p.paintBlue)
-  // Raked windshield & fastback rear window
-  addBox(inner, carL * 0.18, h * 0.04, carW * 0.74, cabX + carL * 0.19, cabY, 0, p.glass, [0, 0, -0.78])
-  addBox(inner, carL * 0.22, h * 0.04, carW * 0.74, cabX - carL * 0.2, cabY, 0, p.glass, [0, 0, 0.64])
   // Rear ducktail spoiler lip
-  addBox(inner, carL * 0.06, h * 0.08, carW * 0.84, -carL * 0.45, bodyBotY + h * 0.5, 0, p.paintBlue, [0, 0, 0.35])
+  addBox(inner, carL * 0.06, bodyH * 0.09, carW * 0.84, -carL * 0.465, sillY + bodyH * 0.62, 0, p.paintBlue, [0, 0, 0.38])
 
   // Recessed black front grille, twin round chrome headlights & wrap-around chrome bumpers
-  addBox(inner, carL * 0.04, h * 0.2, carW * 0.84, carL * 0.47, bodyBotY + h * 0.28, 0, p.plasticDark)
+  addBox(inner, carL * 0.04, bodyH * 0.22, carW * 0.84, carL * 0.482, sillY + bodyH * 0.34, 0, p.plasticDark)
   for (const sz of [-0.32, 0.32]) {
-    addCyl(inner, h * 0.085, h * 0.085, carL * 0.04, carL * 0.48, bodyBotY + h * 0.29, sz * carW, p.metalChrome, 14, [
+    addCyl(inner, h * 0.082, h * 0.082, carL * 0.042, carL * 0.492, sillY + bodyH * 0.35, sz * carW, p.metalChrome, 14, [
       0,
       0,
       Math.PI / 2,
     ])
-    addCyl(inner, h * 0.065, h * 0.065, carL * 0.045, carL * 0.485, bodyBotY + h * 0.29, sz * carW, p.emissiveWarm, 12, [
+    addCyl(inner, h * 0.062, h * 0.062, carL * 0.048, carL * 0.497, sillY + bodyH * 0.35, sz * carW, p.emissiveWarm, 12, [
       0,
       0,
       Math.PI / 2,
     ])
     // Rectangular classic rear taillights
-    addBox(inner, carL * 0.03, h * 0.1, carW * 0.24, -carL * 0.48, bodyBotY + h * 0.31, sz * carW, p.emissiveRed)
+    addBox(inner, carL * 0.032, bodyH * 0.12, carW * 0.24, -carL * 0.49, sillY + bodyH * 0.38, sz * carW, p.emissiveRed)
   }
   // Front & rear gleaming chrome bumpers
-  addBox(inner, carL * 0.05, h * 0.09, carW * 0.96, carL * 0.495, bodyBotY + h * 0.12, 0, p.metalChrome)
-  addBox(inner, carL * 0.05, h * 0.09, carW * 0.96, -carL * 0.495, bodyBotY + h * 0.14, 0, p.metalChrome)
+  addBox(inner, carL * 0.055, bodyH * 0.1, carW * 0.96, carL * 0.505, sillY + bodyH * 0.16, 0, p.metalChrome)
+  addBox(inner, carL * 0.055, bodyH * 0.1, carW * 0.96, -carL * 0.505, sillY + bodyH * 0.18, 0, p.metalChrome)
 
-  // Chrome side trim strips & round retro mirrors
+  // Chrome side trim strips, dark wheel wells & round retro mirrors
   for (const sz of [-1, 1]) {
-    addBox(inner, carL * 0.62, h * 0.025, carW * 0.02, -carL * 0.04, bodyBotY + h * 0.38, sz * carW * 0.47, p.metalChrome)
-    addCyl(inner, h * 0.045, h * 0.045, carL * 0.04, carL * 0.1, bodyBotY + h * 0.52, sz * carW * 0.49, p.metalChrome, 10, [
+    addBox(inner, carL * 0.62, bodyH * 0.025, carW * 0.024, -carL * 0.04, sillY + bodyH * 0.44, sz * carW * 0.475, p.metalChrome)
+    addCyl(inner, h * 0.042, h * 0.042, carL * 0.04, carL * 0.1, sillY + bodyH * 0.62, sz * carW * 0.495, p.metalChrome, 10, [
       0,
       0,
       Math.PI / 2,
     ])
+    for (const sx of [-0.31, 0.31]) {
+      addCyl(inner, wheelR * 1.12, wheelR * 1.12, tireW * 0.9, sx * carL, axleY, sz * (carW * 0.4), p.plasticDark, 18, [
+        Math.PI / 2,
+        0,
+        0,
+      ])
+    }
   }
 
   // 4 chrome-rimmed deep-dish rally wheels
@@ -725,17 +839,17 @@ const buildPoolTable: SlugBuilderFn = (w, h, d, p) => {
     }
   }
 
-  // Heavy boxed apron cabinet
-  addBox(g, w * 0.92, apronH, d * 0.94, 0, tableTopY - apronH * 0.5, 0, p.woodDark)
+  // Heavy boxed apron cabinet (kept strictly below felt bed to avoid coplanar Z-fighting)
+  addBox(g, w * 0.92, apronH, d * 0.94, 0, tableTopY - apronH * 0.5 - 0.012, 0, p.woodDark)
 
-  // Tournament green baize felt playfield
+  // Tournament green baize felt playfield (cleanly proud above slate/apron)
   const railW = w * 0.085
-  const railH = h * 0.07
-  const feltY = tableTopY + h * 0.01
-  addBox(g, w - railW * 1.4, h * 0.03, d - railW * 1.4, 0, feltY, 0, p.feltGreen)
+  const railH = h * 0.075
+  const feltY = tableTopY + h * 0.018
+  addBox(g, w - railW * 1.4, h * 0.032, d - railW * 1.4, 0, feltY, 0, p.feltGreen)
 
   // 4 beveled mahogany outer cushion rails + green inner cushions + diamond sights
-  const railY = tableTopY + railH * 0.5
+  const railY = tableTopY + railH * 0.5 + 0.008
   // Left & right long rails
   for (const sx of [-1, 1]) {
     addBox(g, railW, railH, d, sx * (w * 0.5 - railW * 0.5), railY, 0, p.woodWarm)

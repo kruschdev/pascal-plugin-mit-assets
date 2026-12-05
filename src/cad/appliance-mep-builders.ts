@@ -36,17 +36,17 @@ function addFanAssembly(
     fanGroup.rotation.x = Math.PI / 2
   }
 
-  // Dark recessed shroud cavity & rim
-  const depth = Math.max(0.02, radius * 0.22)
-  addCyl(fanGroup, radius, radius, depth, 0, -depth * 0.45, 0, p.plasticDark, 24)
-  addTorus(fanGroup, radius, Math.max(0.008, radius * 0.04), 0, depth * 0.05, 0, p.metalDark, [
+  // Dark recessed shroud cavity & rim proudly seated above cabinet top/front plate (zero Z-fighting)
+  const depth = Math.max(0.024, radius * 0.22)
+  addCyl(fanGroup, radius, radius, depth, 0, -depth * 0.32, 0, p.plasticDark, 24)
+  addTorus(fanGroup, radius, Math.max(0.01, radius * 0.045), 0, depth * 0.16, 0, p.metalDark, [
     Math.PI / 2,
     0,
     0,
   ])
 
-  // Motor hub + angled fan blades
-  addCyl(fanGroup, radius * 0.2, radius * 0.22, depth * 0.55, 0, -depth * 0.2, 0, p.metalBrushed, 14)
+  // Motor hub + angled fan blades cleanly above shroud floor
+  addCyl(fanGroup, radius * 0.2, radius * 0.22, depth * 0.55, 0, 0.002, 0, p.metalBrushed, 14)
   for (let i = 0; i < bladeCount; i++) {
     const angle = (i / bladeCount) * Math.PI * 2
     const bladeHolder = new THREE.Group()
@@ -57,7 +57,7 @@ function addFanAssembly(
       Math.max(0.006, radius * 0.03),
       radius * 0.28,
       radius * 0.48,
-      -depth * 0.18,
+      depth * 0.04,
       0,
       p.metalDark,
       [0.34, 0, 0],
@@ -65,10 +65,10 @@ function addFanAssembly(
     fanGroup.add(bladeHolder)
   }
 
-  // Concentric safety wire grille rings + 4 cross spokes
-  const wireR = Math.max(0.003, radius * 0.015)
+  // Concentric safety wire grille rings + 4 cross spokes proudly clear of blades
+  const wireR = Math.max(0.0035, radius * 0.016)
   for (const frac of [0.35, 0.62, 0.88]) {
-    addTorus(fanGroup, radius * frac, wireR, 0, depth * 0.1, 0, p.metalDark, [Math.PI / 2, 0, 0])
+    addTorus(fanGroup, radius * frac, wireR, 0, depth * 0.24, 0, p.metalDark, [Math.PI / 2, 0, 0])
   }
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 4
@@ -78,7 +78,7 @@ function addFanAssembly(
       wireR * 2,
       wireR * 2,
       0,
-      depth * 0.11,
+      depth * 0.25,
       0,
       p.metalDark,
       [0, a, 0],
@@ -421,27 +421,27 @@ const buildElectricPanel: SlugBuilderFn = (w, h, d, p) => {
   addBox(g, w * 0.94, boxH, d * 0.78, 0, boxY, -d * 0.1, p.metalBrushed)
   addBox(g, w, boxH * 0.98, d * 0.12, 0, boxY, d * 0.34, p.metalBrushed)
 
-  // Recessed interior panel cavity with main disconnect & dual columns of circuit breakers
-  addBox(g, w * 0.76, boxH * 0.82, d * 0.12, 0, boxY, d * 0.34, p.metalDark)
+  // Recessed interior panel cavity with main disconnect & dual columns of circuit breakers (cleanly proud)
+  addBox(g, w * 0.76, boxH * 0.82, d * 0.06, 0, boxY, d * 0.415, p.metalDark)
   // Main breaker at top
-  addBox(g, w * 0.32, boxH * 0.08, d * 0.14, 0, boxY + boxH * 0.3, d * 0.39, p.plasticDark)
-  addBox(g, w * 0.18, boxH * 0.03, d * 0.1, 0, boxY + boxH * 0.3, d * 0.44, p.paintRed)
+  addBox(g, w * 0.32, boxH * 0.08, d * 0.08, 0, boxY + boxH * 0.3, d * 0.445, p.plasticDark)
+  addBox(g, w * 0.18, boxH * 0.03, d * 0.06, 0, boxY + boxH * 0.3, d * 0.48, p.paintRed)
 
   // Dual vertical columns of branch breaker switches
   for (let row = 0; row < 8; row++) {
     const ry = boxY + boxH * (0.18 - row * 0.068)
     for (const sx of [-1, 1]) {
-      addBox(g, w * 0.26, boxH * 0.048, d * 0.1, sx * w * 0.18, ry, d * 0.39, p.plasticDark)
-      addBox(g, w * 0.08, boxH * 0.022, d * 0.08, sx * w * 0.09, ry, d * 0.44, p.metalChrome)
+      addBox(g, w * 0.26, boxH * 0.048, d * 0.06, sx * w * 0.18, ry, d * 0.445, p.plasticDark)
+      addBox(g, w * 0.08, boxH * 0.022, d * 0.05, sx * w * 0.09, ry, d * 0.475, p.metalChrome)
     }
   }
 
   // Clear inspection cover window, latch handle, schedule card & high-voltage warning badge
-  addBox(g, w * 0.72, boxH * 0.62, d * 0.03, 0, boxY + boxH * 0.04, d * 0.47, p.glass)
-  addBox(g, w * 0.12, boxH * 0.06, d * 0.05, w * 0.32, boxY - boxH * 0.34, d * 0.44, p.paintYellow)
-  addBox(g, w * 0.34, boxH * 0.07, d * 0.04, -w * 0.12, boxY - boxH * 0.34, d * 0.43, p.ceramicWhite)
-  addBox(g, w * 0.06, boxH * 0.12, d * 0.09, w * 0.43, boxY, d * 0.45, p.metalDark)
-  addBox(g, w * 0.04, boxH * 0.025, d * 0.04, -w * 0.36, boxY + boxH * 0.38, d * 0.43, p.emissiveGreen)
+  addBox(g, w * 0.72, boxH * 0.62, d * 0.025, 0, boxY + boxH * 0.04, d * 0.5, p.glass)
+  addBox(g, w * 0.12, boxH * 0.06, d * 0.04, w * 0.32, boxY - boxH * 0.34, d * 0.46, p.paintYellow)
+  addBox(g, w * 0.34, boxH * 0.07, d * 0.035, -w * 0.12, boxY - boxH * 0.34, d * 0.455, p.ceramicWhite)
+  addBox(g, w * 0.06, boxH * 0.12, d * 0.08, w * 0.43, boxY, d * 0.46, p.metalDark)
+  addBox(g, w * 0.04, boxH * 0.025, d * 0.04, -w * 0.36, boxY + boxH * 0.38, d * 0.455, p.emissiveGreen)
 
   return normalizeAndGroundGroup(g, w, h, d)
 }
@@ -456,9 +456,9 @@ const buildEvWallCharger: SlugBuilderFn = (w, h, d, p) => {
   addRoundedRectExtrude(g, w * 0.9, d * 0.66, h * 0.78, w * 0.14, 0, h * 0.56, -d * 0.05, p.plasticWhite)
   addRoundedRectExtrude(g, w * 0.74, d * 0.2, h * 0.68, w * 0.1, 0, h * 0.56, d * 0.25, p.plasticDark)
 
-  // Glowing vertical LED charge status strip & mini screen
-  addBox(g, w * 0.08, h * 0.38, d * 0.04, 0, h * 0.52, d * 0.36, p.emissiveGreen)
-  addBox(g, w * 0.44, h * 0.11, d * 0.04, 0, h * 0.77, d * 0.36, p.screenGlow)
+  // Glowing vertical LED charge status strip & mini screen proudly offset from dark fascia
+  addBox(g, w * 0.08, h * 0.38, d * 0.04, 0, h * 0.52, d * 0.38, p.emissiveGreen)
+  addBox(g, w * 0.44, h * 0.11, d * 0.04, 0, h * 0.77, d * 0.38, p.screenGlow)
 
   // Side connector holster + J1772 charging gun handle
   addBox(g, w * 0.14, h * 0.2, d * 0.3, w * 0.46, h * 0.56, d * 0.06, p.plasticDark)
@@ -705,9 +705,9 @@ const buildFireExtinguisher: SlugBuilderFn = (w, h, d, p) => {
   addCyl(g, tankR, tankR, tankH, 0, h * 0.06 + tankH * 0.5, 0, p.paintRed, 22)
   addSphere(g, tankR, 0, h * 0.06 + tankH, 0, p.paintRed, [1, 0.55, 1], 18)
 
-  // White instruction label band around front of cylinder
-  addCyl(g, tankR * 1.015, tankR * 1.015, tankH * 0.42, 0, h * 0.4, 0, p.ceramicWhite, 22)
-  addBox(g, tankR * 1.1, tankH * 0.08, tankR * 0.2, 0, h * 0.52, tankR * 0.94, p.paintRed)
+  // White instruction label wrap & red header band cleanly proud of cylinder (zero coplanar clipping)
+  addCyl(g, tankR * 1.036, tankR * 1.036, tankH * 0.42, 0, h * 0.4, 0, p.ceramicWhite, 22)
+  addCyl(g, tankR * 1.046, tankR * 1.046, tankH * 0.08, 0, h * 0.52, 0, p.paintRed, 22)
 
   // Brass/chrome valve neck, pressure gauge, safety pin & squeeze levers
   const neckY = h * 0.82
@@ -937,23 +937,23 @@ const buildSprinkler: SlugBuilderFn = (w, h, d, p) => {
 const buildCoffeeMachine: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
 
-  // Base drip tray & stainless grate
+  // Base drip tray & stainless grate cleanly proud
   addBox(g, w * 0.94, h * 0.12, d * 0.96, 0, h * 0.06, 0, p.metalDark)
-  addBox(g, w * 0.82, h * 0.025, d * 0.48, 0, h * 0.125, d * 0.2, p.metalBrushed)
+  addBox(g, w * 0.82, h * 0.024, d * 0.48, 0, h * 0.132, d * 0.2, p.metalBrushed)
 
   // Rear translucent water reservoir tank + main vertical stainless tower
   addBox(g, w * 0.88, h * 0.72, d * 0.28, 0, h * 0.48, -d * 0.34, p.glass)
   addBox(g, w * 0.9, h * 0.06, d * 0.3, 0, h * 0.86, -d * 0.34, p.plasticDark)
   addBox(g, w * 0.94, h * 0.82, d * 0.34, 0, h * 0.53, -d * 0.04, p.metalBrushed)
 
-  // Overhanging brew head + front control strip + pressure dial
+  // Overhanging brew head + front control strip + pressure dial proudly offset
   addBox(g, w * 0.92, h * 0.26, d * 0.38, 0, h * 0.84, d * 0.24, p.metalDark)
-  addCyl(g, w * 0.12, w * 0.12, d * 0.04, 0, h * 0.84, d * 0.44, p.ceramicWhite, 14, [
+  addCyl(g, w * 0.12, w * 0.12, d * 0.04, 0, h * 0.84, d * 0.455, p.ceramicWhite, 14, [
     Math.PI / 2,
     0,
     0,
   ])
-  addCyl(g, w * 0.045, w * 0.045, d * 0.04, -w * 0.28, h * 0.84, d * 0.44, p.emissiveGreen, 10, [
+  addCyl(g, w * 0.045, w * 0.045, d * 0.04, -w * 0.28, h * 0.84, d * 0.455, p.emissiveGreen, 10, [
     Math.PI / 2,
     0,
     0,

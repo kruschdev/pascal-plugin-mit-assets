@@ -165,8 +165,8 @@ function shadeWoodBlock(
   const lift = (g.ring - 0.5) * 14 + (g.ray - 0.5) * 6
   applyRgbTint(out, baseTone, plankMul, lift)
 
-  // Darken bevel seams cleanly
-  const seamDark = lerp(0.42, 1.0, bevelMask)
+  // Darken bevel seams with warm dark wood tone (avoid harsh black ink lines)
+  const seamDark = lerp(0.58, 1.0, bevelMask)
   out.r *= seamDark
   out.g *= seamDark
   out.b *= seamDark
@@ -441,27 +441,27 @@ function evalBoucle(u: number, v: number, ctx: EvalContext, out: PixelSample): v
 // ============================================================================
 
 function evalLeather(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
-  const warp = periodicFbm2D(u, v, 6, 6, 3, (ctx.seed + 19) >>> 0, 0.5)
-  const uw = u + (warp - 0.5) * 0.025
-  const vw = v + (periodicFbm2D(u, v, 6, 6, 3, (ctx.seed + 43) >>> 0, 0.5) - 0.5) * 0.025
+  // Fine full-grain aniline leather: high-frequency micro-pebble texture driven mostly by Normal + Roughness
+  const hideSupple = periodicDomainWarpFbm2D(u, v, 4, 4, 3, (ctx.seed + 19) >>> 0, 0.14)
+  const uw = u + (hideSupple - 0.5) * 0.012
+  const vw = v + (periodicFbm2D(u, v, 6, 6, 2, (ctx.seed + 43) >>> 0, 0.5) - 0.5) * 0.012
 
-  // Primary pebble hide grains + secondary macro hide creases
-  const pebble = periodicVoronoi2D(uw, vw, 18, 18, ctx.seed, 0.88)
-  const macroCrease = periodicVoronoi2D(uw, vw, 5, 5, (ctx.seed + 263) >>> 0, 0.9)
+  // High-frequency fine micro-pebble grain (scale 48x48) + ultra-subtle natural hide pore variation
+  const pebble = periodicVoronoi2D(uw, vw, 48, 48, ctx.seed, 0.86)
+  const microGrain = periodicFbm2D(u, v, 32, 32, 2, (ctx.seed + 263) >>> 0, 0.55)
 
-  const pebbleCrown = smoothstep(0.02, 0.24, pebble.edgeDist)
-  const creaseGroove = smoothstep(0.0, 0.07, macroCrease.edgeDist)
-  const grainVar = (pebble.cellId - 0.5) * 0.12
-  const dome = Math.pow(pebbleCrown, 0.65) * (0.72 + 0.28 * creaseGroove)
+  const pebbleCrown = smoothstep(0.015, 0.22, pebble.edgeDist)
+  const dome = Math.pow(pebbleCrown, 0.55)
+  const grainVar = (pebble.cellId - 0.5) * 0.045
 
-  // Additive highlight on pebble crowns keeps black_leather rich and readable
-  const mul = 0.74 + dome * 0.34 + grainVar
-  const crownLift = dome * 18 - (1 - creaseGroove) * 10
+  // Subtle <8% albedo modulation so leather looks smooth & luxurious, not cracked mud
+  const mul = 0.91 + dome * 0.11 + (hideSupple - 0.5) * 0.07 + grainVar
+  const crownLift = dome * 7 + (microGrain - 0.5) * 4
   applyRgbTint(out, ctx.baseRgb, mul, crownLift)
 
-  out.height = clamp(0.16 + dome * 0.72 + (warp - 0.5) * 0.08, 0.06, 0.96)
-  out.roughness = clamp(0.32 + (1 - pebbleCrown) * 0.22 + (1 - creaseGroove) * 0.12 + grainVar * 0.2, 0.24, 0.68)
-  out.ao = clamp(0.56 + pebbleCrown * 0.32 + creaseGroove * 0.12, 0.36, 1.0)
+  out.height = clamp(0.36 + dome * 0.44 + (hideSupple - 0.5) * 0.12 + (microGrain - 0.5) * 0.06, 0.14, 0.92)
+  out.roughness = clamp(0.34 + (1 - pebbleCrown) * 0.22 + (1 - hideSupple) * 0.08 + grainVar * 0.25, 0.26, 0.64)
+  out.ao = clamp(0.84 + pebbleCrown * 0.14 + (hideSupple - 0.5) * 0.04, 0.68, 1.0)
   out.metallic = 0
 }
 
@@ -470,24 +470,19 @@ function evalLeather(u: number, v: number, ctx: EvalContext, out: PixelSample): 
 // ============================================================================
 
 function evalCopper(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
-  const brush = periodicFbm2D(u, v, 2, 36, 3, ctx.seed, 0.58)
-  const hammer = periodicFbm2D(u, v, 5, 5, 3, (ctx.seed + 73) >>> 0, 0.5)
-  const patinaNoise = periodicDomainWarpFbm2D(u, v, 4, 4, 3, 0.18, (ctx.seed + 191) >>> 0)
-  const patinaMask = smoothstep(0.68, 0.86, patinaNoise) * 0.45
+  // Clean uniform brushed architectural satin copper (no distracting isolated green patina blobs)
+  const fineBrush = periodicFbm2D(u, v, 2, 48, 3, ctx.seed, 0.6)
+  const medBrush = periodicFbm2D(u, v, 2, 18, 2, (ctx.seed + 73) >>> 0, 0.52)
+  const rollSheen = periodicFbm2D(u, v, 4, 4, 3, (ctx.seed + 191) >>> 0, 0.5)
 
-  const mul = 0.88 + brush * 0.2 + (hammer - 0.5) * 0.1
+  const brush = fineBrush * 0.65 + medBrush * 0.35
+  const mul = 0.9 + brush * 0.18 + (rollSheen - 0.5) * 0.08
   applyRgbTint(out, ctx.baseRgb, mul, (brush - 0.5) * 10)
 
-  // Subtle oxidized verdigris/bronze patina flecks
-  if (patinaMask > 0.001) {
-    const patinaRgb: readonly [number, number, number] = [94, 146, 128]
-    blendOutWithRgb(out, patinaRgb, patinaMask)
-  }
-
-  out.height = clamp(0.46 + (brush - 0.5) * 0.18 + (hammer - 0.5) * 0.12 + patinaMask * 0.08, 0.2, 0.82)
-  out.roughness = clamp(0.24 + (1 - brush) * 0.12 + patinaMask * 0.42, 0.18, 0.76)
-  out.ao = clamp(0.92 + (hammer - 0.5) * 0.08 - patinaMask * 0.08, 0.78, 1.0)
-  out.metallic = clamp(0.93 - patinaMask * 0.62, 0.28, 0.96)
+  out.height = clamp(0.46 + (brush - 0.5) * 0.22 + (rollSheen - 0.5) * 0.06, 0.24, 0.78)
+  out.roughness = clamp(0.24 + (1 - brush) * 0.11 + (rollSheen - 0.5) * 0.04, 0.18, 0.38)
+  out.ao = clamp(0.92 + (brush - 0.5) * 0.08, 0.82, 1.0)
+  out.metallic = clamp(0.94 + (brush - 0.5) * 0.04, 0.9, 0.97)
 }
 
 function evalPolishedMetal(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
@@ -583,15 +578,15 @@ function evalRoofTiles(u: number, v: number, ctx: EvalContext, out: PixelSample)
   const clayGrain = periodicFbm2D(u, v, 14, 14, 3, (ctx.seed + 79) >>> 0, 0.58)
   const lichen = periodicFbm2D(u, v, 6, 6, 3, (ctx.seed + 223) >>> 0, 0.5)
 
-  const h = (0.14 + archProfile * 0.62) * courseSlope * lerp(0.55, 1.0, courseStep) + (clayGrain - 0.5) * 0.06
-  const valleyShade = 0.66 + 0.34 * archProfile
-  const overlapShade = lerp(0.5, 1.0, courseStep)
-  const mul = (0.94 + tileVar + (clayGrain - 0.5) * 0.14 + (lichen - 0.5) * 0.12) * valleyShade * overlapShade
-  applyRgbTint(out, ctx.baseRgb, mul, archProfile * 8)
+  const h = (0.18 + archProfile * 0.6) * courseSlope * lerp(0.62, 1.0, courseStep) + (clayGrain - 0.5) * 0.06
+  const valleyShade = 0.78 + 0.22 * archProfile
+  const overlapShade = lerp(0.68, 1.0, courseStep)
+  const mul = (0.96 + tileVar + (clayGrain - 0.5) * 0.14 + (lichen - 0.5) * 0.12) * valleyShade * overlapShade
+  applyRgbTint(out, ctx.baseRgb, mul, archProfile * 10)
 
-  out.height = clamp(h, 0.06, 0.98)
-  out.roughness = clamp(0.66 + (1 - archProfile) * 0.14 + (clayGrain - 0.5) * 0.12, 0.54, 0.9)
-  out.ao = clamp(lerp(0.32, 0.98, courseStep) * (0.58 + 0.42 * archProfile), 0.24, 1.0)
+  out.height = clamp(h, 0.08, 0.98)
+  out.roughness = clamp(0.64 + (1 - archProfile) * 0.14 + (clayGrain - 0.5) * 0.12, 0.52, 0.88)
+  out.ao = clamp(lerp(0.46, 0.98, courseStep) * (0.7 + 0.3 * archProfile), 0.32, 1.0)
   out.metallic = 0
 }
 
@@ -741,9 +736,9 @@ function evalWoodParquet(u: number, v: number, ctx: EvalContext, out: PixelSampl
 }
 
 function evalWoodChevron(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
-  // Exact periodic 45-degree Hungarian chevron parquet (even cols, rows = 2 * cols)
+  // Exact periodic 45-degree Hungarian chevron parquet (wider refined planks, crisp <2% micro-bevels)
   const cols = 4
-  const rows = 8
+  const rows = 6
   const ux = fract(u) * cols
   const col = Math.floor(ux)
   const cu = ux - col
@@ -756,10 +751,10 @@ function evalWoodChevron(u: number, v: number, ctx: EvalContext, out: PixelSampl
 
   const plankSeed = hash2D(col, rowIdx, (ctx.seed + 107) >>> 0)
 
-  // Normalized UV bevel distances for both vertical miter seam and 45° side joint
+  // Tight architectural micro-bevel seam (<2% of plank width)
   const miterDist = Math.min(cu, 1 - cu) / cols
   const sideDist = (Math.min(sv, 1 - sv) / rows) * 0.70710678
-  const bevelMask = smoothstep(0.0025, 0.011, Math.min(miterDist, sideDist))
+  const bevelMask = smoothstep(0.0012, 0.006, Math.min(miterDist, sideDist))
 
   shadeWoodBlock(out, ctx, along, sv, plankSeed, bevelMask, 4)
 }
@@ -799,9 +794,9 @@ function evalBrick(u: number, v: number, ctx: EvalContext, out: PixelSample): vo
   const rows = 8 // even for seamless running bond
   const cols = 4
 
-  // Subtle organic periodic edge wobble for aged/rustic brick character
-  const wobbleU = (periodicFbm2D(u, v, 12, 12, 2, (ctx.seed + 13) >>> 0) - 0.5) * 0.012
-  const wobbleV = (periodicFbm2D(u, v, 12, 12, 2, (ctx.seed + 37) >>> 0) - 0.5) * 0.008
+  // Organic periodic fBM edge wobble for natural kiln-fired rustic brick silhouette
+  const wobbleU = (periodicFbm2D(u, v, 14, 14, 3, (ctx.seed + 13) >>> 0) - 0.5) * 0.018
+  const wobbleV = (periodicFbm2D(u, v, 14, 14, 3, (ctx.seed + 37) >>> 0) - 0.5) * 0.013
 
   const gv = fract(v + wobbleV) * rows
   const row = Math.floor(gv)
@@ -812,9 +807,9 @@ function evalBrick(u: number, v: number, ctx: EvalContext, out: PixelSample): vo
   const col = wrapInt(Math.floor(gu), cols)
   const lu = fract(gu)
 
-  // Mortar joints: thicker horizontal bed joint, slightly narrower head joint
-  const mortarV = smoothstep(0.045, 0.115, Math.min(lv, 1 - lv))
-  const mortarU = smoothstep(0.022, 0.058, Math.min(lu, 1 - lu))
+  // Mortar joints: realistic weathered warm sandy lime-cement mortar
+  const mortarV = smoothstep(0.036, 0.098, Math.min(lv, 1 - lv))
+  const mortarU = smoothstep(0.018, 0.048, Math.min(lu, 1 - lu))
   const brickMask = mortarU * mortarV
 
   const brickId = hash2D(col, row, ctx.seed)
@@ -833,10 +828,11 @@ function evalBrick(u: number, v: number, ctx: EvalContext, out: PixelSample): vo
   const brG = brickTone[1] * brickMul
   const brB = brickTone[2] * brickMul
 
-  const mortarMul = 0.85 + mortarGrain * 0.26
-  const mR = ctx.groutRgb[0] * mortarMul
-  const mG = ctx.groutRgb[1] * mortarMul
-  const mB = ctx.groutRgb[2] * mortarMul
+  const warmSandyMortar = mixRgb(ctx.groutRgb, [172, 162, 148], 0.58)
+  const mortarMul = 0.82 + mortarGrain * 0.24
+  const mR = warmSandyMortar[0] * mortarMul
+  const mG = warmSandyMortar[1] * mortarMul
+  const mB = warmSandyMortar[2] * mortarMul
 
   setRgb(out, lerp(mR, brR, brickMask), lerp(mG, brG, brickMask), lerp(mB, brB, brickMask))
 
@@ -881,46 +877,46 @@ function evalStoneWall(u: number, v: number, ctx: EvalContext, out: PixelSample)
 }
 
 function evalTerrazzo(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
-  // Smooth cementitious binder + two scales of angular Voronoi marble chips
-  const binder = periodicFbm2D(u, v, 8, 8, 3, ctx.seed, 0.55)
-  const fineSand = periodicValueNoise2D(u, v, 32, 32, (ctx.seed + 43) >>> 0)
+  // Clean bright architectural cementitious binder + crisp multi-scale angular Voronoi stone chips
+  const binder = periodicFbm2D(u, v, 8, 8, 3, ctx.seed, 0.52)
+  const fineSand = periodicValueNoise2D(u, v, 36, 36, (ctx.seed + 43) >>> 0)
 
-  const chipsLg = periodicVoronoi2D(u, v, 8, 8, (ctx.seed + 103) >>> 0, 0.92)
-  const chipsSm = periodicVoronoi2D(u + 0.07, v + 0.11, 18, 18, (ctx.seed + 239) >>> 0, 0.95)
+  const chipsLg = periodicVoronoi2D(u, v, 10, 10, (ctx.seed + 103) >>> 0, 0.94)
+  const chipsSm = periodicVoronoi2D(u + 0.07, v + 0.11, 22, 22, (ctx.seed + 239) >>> 0, 0.96)
 
-  // Angular chip masks: cells above a density threshold with sharp Voronoi interior boundaries
-  const isLgChip = chipsLg.cellId > 0.54 && chipsLg.edgeDist > 0.12
-  const isSmChip = !isLgChip && chipsSm.cellId > 0.62 && chipsSm.edgeDist > 0.15
+  // Sharp angular chip masks (tight crisp boundaries)
+  const isLgChip = chipsLg.cellId > 0.5 && chipsLg.edgeDist > 0.13
+  const isSmChip = !isLgChip && chipsSm.cellId > 0.58 && chipsSm.edgeDist > 0.14
 
-  const binderMul = 0.92 + (binder - 0.5) * 0.14 + (fineSand - 0.5) * 0.06
-  applyRgbTint(out, ctx.baseRgb, binderMul)
+  const binderMul = 0.98 + (binder - 0.5) * 0.1 + (fineSand - 0.5) * 0.05
+  applyRgbTint(out, ctx.baseRgb, binderMul, 8)
 
-  let height = 0.48 + (binder - 0.5) * 0.08 + (fineSand - 0.5) * 0.04
-  let rough = 0.34 + (1 - binder) * 0.12
-  let ao = 0.95
+  let height = 0.48 + (binder - 0.5) * 0.06 + (fineSand - 0.5) * 0.03
+  let rough = 0.34 + (1 - binder) * 0.1
+  let ao = 0.96
 
   if (isLgChip || isSmChip) {
     const chipId = isLgChip ? chipsLg.cellId : chipsSm.cellId
     const edge = isLgChip ? chipsLg.edgeDist : chipsSm.edgeDist
-    const chipEdge = smoothstep(isLgChip ? 0.12 : 0.15, isLgChip ? 0.19 : 0.22, edge)
+    const chipEdge = smoothstep(isLgChip ? 0.13 : 0.14, isLgChip ? 0.165 : 0.175, edge)
     const bucket = Math.floor(fract(chipId * 13.7) * 5)
 
-    // Curated architectural stone chip palette anchored to base color
+    // Curated high-contrast architectural marble/quartz aggregate chips
     let chipRgb: readonly [number, number, number]
     if (bucket === 0) {
-      chipRgb = modulateRgb(ctx.baseRgb, { satScale: 0.35, valScale: 1.32, valOffset: 0.08 })
+      chipRgb = modulateRgb(ctx.baseRgb, { satScale: 0.25, valScale: 1.38, valOffset: 0.1 })
     } else if (bucket === 1) {
-      chipRgb = modulateRgb(ctx.baseRgb, { satScale: 0.6, valScale: 0.52 })
+      chipRgb = modulateRgb(ctx.baseRgb, { satScale: 0.55, valScale: 0.44 })
     } else if (bucket === 2) {
-      chipRgb = modulateRgb(ctx.baseRgb, { hueShift: -22, satOffset: 0.16, valScale: 1.05 })
+      chipRgb = modulateRgb(ctx.baseRgb, { hueShift: -24, satOffset: 0.18, valScale: 0.98 })
     } else if (bucket === 3) {
-      chipRgb = modulateRgb(ctx.baseRgb, { hueShift: 26, satOffset: 0.12, valScale: 0.85 })
+      chipRgb = modulateRgb(ctx.baseRgb, { hueShift: 26, satOffset: 0.14, valScale: 0.78 })
     } else {
-      chipRgb = modulateRgb(ctx.baseRgb, { hueShift: -8, satOffset: 0.08, valScale: 1.18 })
+      chipRgb = modulateRgb(ctx.baseRgb, { hueShift: -8, satOffset: 0.08, valScale: 1.2 })
     }
 
-    const chipVein = periodicValueNoise2D(u, v, 24, 24, (ctx.seed + 313) >>> 0)
-    const chipMul = 0.92 + chipVein * 0.16
+    const chipVein = periodicValueNoise2D(u, v, 28, 28, (ctx.seed + 313) >>> 0)
+    const chipMul = 0.93 + chipVein * 0.14
     const cR = chipRgb[0] * chipMul
     const cG = chipRgb[1] * chipMul
     const cB = chipRgb[2] * chipMul
@@ -929,9 +925,9 @@ function evalTerrazzo(u: number, v: number, ctx: EvalContext, out: PixelSample):
     out.g = lerp(out.g, cG, chipEdge)
     out.b = lerp(out.b, cB, chipEdge)
 
-    height = lerp(height - 0.04, 0.58 + (chipVein - 0.5) * 0.06, chipEdge)
-    rough = lerp(rough, 0.18 + (1 - chipVein) * 0.08, chipEdge)
-    ao = lerp(0.86, 0.98, chipEdge)
+    height = lerp(height - 0.03, 0.58 + (chipVein - 0.5) * 0.05, chipEdge)
+    rough = lerp(rough, 0.16 + (1 - chipVein) * 0.07, chipEdge)
+    ao = lerp(0.88, 0.99, chipEdge)
   }
 
   out.height = clamp(height, 0.2, 0.85)
@@ -941,35 +937,33 @@ function evalTerrazzo(u: number, v: number, ctx: EvalContext, out: PixelSample):
 }
 
 function evalMarbleStone(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
-  // Domain-warped mineral strata + branching crystalline veins
-  const warp1 = periodicDomainWarpFbm2D(u, v, 3, 3, 4, 0.32, ctx.seed)
-  const warp2 = periodicFbm2D(u, v, 5, 5, 4, (ctx.seed + 83) >>> 0, 0.55)
-  const strata = periodicFbm2D(u + warp1 * 0.18, v - warp2 * 0.14, 4, 4, 4, (ctx.seed + 179) >>> 0, 0.55)
+  // Organic domain-warped diagonal Calacatta/Statuaretto marble veining (zero Voronoi cellular artifacts)
+  const warp1 = periodicDomainWarpFbm2D(u, v, 2, 2, 4, 0.36, ctx.seed)
+  const warp2 = periodicFbm2D(u, v, 4, 4, 4, (ctx.seed + 83) >>> 0, 0.55)
+  const fineWarp = periodicFbm2D(u, v, 10, 10, 3, (ctx.seed + 211) >>> 0, 0.58)
+  const strata = periodicFbm2D(u + warp1 * 0.2, v - warp2 * 0.16, 3, 3, 4, (ctx.seed + 179) >>> 0, 0.54)
 
-  // Periodic diagonal marble vein field: sin(2π * (2u + v + warp)) is strictly 1-periodic!
-  const veinPhase = TWO_PI * (2 * u + v + (warp1 - 0.5) * 1.45 + (warp2 - 0.5) * 0.55)
-  const primaryVein = Math.pow(1 - Math.abs(Math.sin(veinPhase)), 8)
-  const secPhase = TWO_PI * (u - 2 * v + (warp2 - 0.5) * 1.65)
-  const secondaryVein = Math.pow(1 - Math.abs(Math.sin(secPhase)), 12) * 0.6
-  const vein = clamp(primaryVein + secondaryVein, 0, 1)
+  // Sweeping diagonal primary vein + delicate branching hairline veins (strictly 1-periodic)
+  const veinPhase = TWO_PI * (u + v + (warp1 - 0.5) * 1.15 + (warp2 - 0.5) * 0.42 + (fineWarp - 0.5) * 0.14)
+  const primaryVein = Math.pow(1 - Math.abs(Math.sin(veinPhase)), 10)
+  const softHalo = Math.pow(1 - Math.abs(Math.sin(veinPhase)), 3) * 0.24
+  const secPhase = TWO_PI * (u + 2 * v + (warp2 - 0.5) * 1.25 + (fineWarp - 0.5) * 0.2)
+  const secondaryVein = Math.pow(1 - Math.abs(Math.sin(secPhase)), 14) * 0.52
+  const vein = clamp(primaryVein + softHalo + secondaryVein, 0, 1)
 
-  // Crystalline mineral shimmer (especially effective for quartzite & labradorite)
-  const crystal = periodicVoronoi2D(u, v, 26, 26, (ctx.seed + 293) >>> 0, 0.9)
-  const sparkle = crystal.cellId > 0.82 ? (crystal.cellId - 0.82) * 2.4 : 0
-
-  // Light stones get darker mineral veins; very dark stones (labradorite) get luminous mineral veins
+  // Light stones get elegant grey mineral veins; dark stones (labradorite) get luminous veins
   const avgLum = (ctx.baseRgb[0] + ctx.baseRgb[1] + ctx.baseRgb[2]) / 3
   const veinRgb = avgLum < 90
     ? modulateRgb(ctx.baseRgb, { hueShift: 18, satOffset: 0.12, valScale: 1.85, valOffset: 0.12 })
-    : modulateRgb(ctx.baseRgb, { satScale: 0.8, valScale: 0.56 })
+    : modulateRgb(ctx.baseRgb, { satScale: 0.55, valScale: 0.58 })
 
-  const baseMul = 0.88 + strata * 0.24
-  applyRgbTint(out, ctx.baseRgb, baseMul, sparkle * 26)
-  blendOutWithRgb(out, veinRgb, vein * 0.72)
+  const baseMul = 0.92 + strata * 0.14
+  applyRgbTint(out, ctx.baseRgb, baseMul)
+  blendOutWithRgb(out, veinRgb, vein * 0.68)
 
-  out.height = clamp(0.54 + (strata - 0.5) * 0.12 - vein * 0.14 + sparkle * 0.05, 0.2, 0.82)
-  out.roughness = clamp(0.15 + (1 - strata) * 0.1 + vein * 0.18 - sparkle * 0.05, 0.1, 0.45)
-  out.ao = clamp(0.96 - vein * 0.14, 0.76, 1.0)
+  out.height = clamp(0.54 + (strata - 0.5) * 0.09 - primaryVein * 0.12, 0.25, 0.8)
+  out.roughness = clamp(0.14 + (1 - strata) * 0.08 + vein * 0.16, 0.09, 0.4)
+  out.ao = clamp(0.97 - primaryVein * 0.12, 0.8, 1.0)
   out.metallic = 0
 }
 
@@ -1011,7 +1005,7 @@ function evalMosaicTile(u: number, v: number, ctx: EvalContext, out: PixelSample
 }
 
 function evalPoolTile(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
-  const grid = 10
+  const grid = 20 // fine vitreous glass swimming pool mosaic
   const gx = fract(u) * grid
   const gy = fract(v) * grid
   const tx = Math.floor(gx)
@@ -1020,23 +1014,23 @@ function evalPoolTile(u: number, v: number, ctx: EvalContext, out: PixelSample):
   const ly = gy - ty
 
   const edge = Math.min(lx, 1 - lx, ly, 1 - ly)
-  const tileMask = smoothstep(0.045, 0.115, edge)
+  const tileMask = smoothstep(0.04, 0.095, edge)
 
   const dx = (lx - 0.5) * 2
   const dy = (ly - 0.5) * 2
-  const crown = clamp(1 - (dx * dx + dy * dy) * 0.32, 0.45, 1.0)
+  const crown = clamp(1 - (dx * dx + dy * dy) * 0.28, 0.5, 1.0)
 
   const tileId = hash2D(tx, ty, ctx.seed)
   const ripple = periodicFbm2D(u, v, 8, 8, 3, (ctx.seed + 131) >>> 0, 0.5)
 
-  // Luminous glazed aquatic hue/brightness shift per ceramic pool tile + bright white grout
+  // Luminous glazed cerulean/aqua per-tile variation + crisp bright white grout
   const tileRgb = modulateRgb(ctx.baseRgb, {
-    hueShift: (tileId - 0.5) * 18,
-    satOffset: (tileId - 0.5) * 0.14,
-    valScale: 0.88 + tileId * 0.28,
+    hueShift: (tileId - 0.5) * 22,
+    satOffset: (tileId - 0.45) * 0.18,
+    valScale: 0.84 + tileId * 0.34,
   })
-  const whiteGrout: readonly [number, number, number] = [232, 238, 240]
-  const glazeMul = 0.94 + crown * 0.1 + (ripple - 0.5) * 0.06
+  const whiteGrout: readonly [number, number, number] = [234, 240, 244]
+  const glazeMul = 0.94 + crown * 0.11 + (ripple - 0.5) * 0.06
 
   setRgb(
     out,
@@ -1045,9 +1039,9 @@ function evalPoolTile(u: number, v: number, ctx: EvalContext, out: PixelSample):
     lerp(whiteGrout[2], tileRgb[2] * glazeMul, tileMask),
   )
 
-  out.height = clamp(lerp(0.2, 0.56 + crown * 0.34, tileMask), 0.1, 0.96)
-  out.roughness = clamp(lerp(0.8, 0.09 + (1 - crown) * 0.1 + (ripple - 0.5) * 0.04, tileMask), 0.06, 0.88)
-  out.ao = clamp(lerp(0.56, 0.99, tileMask), 0.4, 1.0)
+  out.height = clamp(lerp(0.22, 0.58 + crown * 0.32, tileMask), 0.1, 0.96)
+  out.roughness = clamp(lerp(0.78, 0.08 + (1 - crown) * 0.09 + (ripple - 0.5) * 0.04, tileMask), 0.06, 0.86)
+  out.ao = clamp(lerp(0.58, 0.99, tileMask), 0.42, 1.0)
   out.metallic = 0
 }
 

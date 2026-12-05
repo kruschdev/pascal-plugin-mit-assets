@@ -18,7 +18,7 @@ import zlib from 'node:zlib'
 import sharp from 'sharp'
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
-import { buildMitItemCad, renderFloorPlanSvg, renderIsometricPreviewSvg } from '../src/cad/index'
+import { buildMitItemCad, renderFloorPlanSvg, renderIsometricPreviewRgba } from '../src/cad/index'
 import { encodeRadianceRgbe, synthesizeSunsetHdri } from '../src/hdri/index'
 import {
   MIT_HDRI_SPEC,
@@ -255,11 +255,13 @@ if (!only || only === 'items') {
     const planSvg = renderFloorPlanSvg(spec.slug, spec.dimensions[0], spec.dimensions[2])
     fs.writeFileSync(path.join(itemDir, 'floor-plan.svg'), planSvg, 'utf8')
 
-    // Isometric studio thumbnail WebP (256x256)
-    const thumbSvg = renderIsometricPreviewSvg(group, spec.name, spec.category)
-    await sharp(Buffer.from(thumbSvg, 'utf8')).resize(256, 256).webp({ quality: 88 }).toFile(
-      path.join(itemDir, 'thumbnail.webp'),
-    )
+    // Z-buffered 2x2 SSAA studio thumbnail WebP (256x256)
+    const preview = renderIsometricPreviewRgba(group, 256)
+    await sharp(Buffer.from(preview.rgba.buffer, preview.rgba.byteOffset, preview.rgba.byteLength), {
+      raw: { width: preview.width, height: preview.height, channels: 4 },
+    })
+      .webp({ quality: 88 })
+      .toFile(path.join(itemDir, 'thumbnail.webp'))
   }
   console.log(
     `[items] Exported ${glbCount}/${MIT_ITEM_SPECS.length} GLBs (${(glbBytes / 1024 / 1024).toFixed(2)} MB) + thumbnails + floor-plan SVGs`,

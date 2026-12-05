@@ -11,8 +11,10 @@ import {
 import { buildMitAssetsBom, buildMitAssetsPascalBom, formatMitAssetsBomCsv } from '../bom'
 import {
   ALL_MIT_ITEM_BUILDERS,
+  CANOPY_OVERHANG_SLUGS,
   buildMitItemCad,
   renderFloorPlanSvg,
+  renderIsometricPreviewRgba,
   renderIsometricPreviewSvg,
 } from '../cad/index'
 import { MIT_ITEM_SPECS, MIT_MATERIAL_SPECS, MIT_SFX_SPECS } from '../manifest'
@@ -47,13 +49,20 @@ describe('MIT Asset Manifest & CAD Coverage (155 items)', () => {
       box.getSize(size)
       expect(Number.isFinite(box.min.y)).toBe(true)
       expect(Math.abs(box.min.y)).toBeLessThan(0.01)
-      expect(Math.abs(size.x - spec.dimensions[0])).toBeLessThan(0.02)
       expect(Math.abs(size.y - spec.dimensions[1])).toBeLessThan(0.02)
-      expect(Math.abs(size.z - spec.dimensions[2])).toBeLessThan(0.02)
+      if (CANOPY_OVERHANG_SLUGS.has(spec.slug)) {
+        // Trunk/pole-footprint slugs preserve exact target height while spreading a natural overhanging canopy
+        expect(size.x).toBeGreaterThanOrEqual(spec.dimensions[0])
+        expect(size.z).toBeGreaterThanOrEqual(spec.dimensions[2])
+        expect(size.x).toBeGreaterThan(1.2)
+      } else {
+        expect(Math.abs(size.x - spec.dimensions[0])).toBeLessThan(0.02)
+        expect(Math.abs(size.z - spec.dimensions[2])).toBeLessThan(0.02)
+      }
     }
   })
 
-  it('renders valid 2D floor-plan SVG and isometric 3D preview SVG', () => {
+  it('renders valid 2D floor-plan SVG, isometric 3D preview SVG, and Z-buffered RGBA thumbnail', () => {
     const sofa = buildMitItemCad('sofa')
     const plan = renderFloorPlanSvg('sofa', 2.06, 1.01)
     expect(plan).toContain('<svg')
@@ -62,6 +71,17 @@ describe('MIT Asset Manifest & CAD Coverage (155 items)', () => {
     const iso = renderIsometricPreviewSvg(sofa, 'Sofa', 'furniture')
     expect(iso).toContain('<svg')
     expect(iso).toContain('<polygon')
+
+    const img = renderIsometricPreviewRgba(sofa, 64)
+    expect(img.width).toBe(64)
+    expect(img.height).toBe(64)
+    expect(img.rgba.length).toBe(64 * 64 * 4)
+    // Verify rendered object pixels differ from the studio background
+    let nonBg = 0
+    for (let i = 0; i < img.rgba.length; i += 4) {
+      if (img.rgba[i]! < 220 || img.rgba[i + 1]! < 220 || img.rgba[i + 2]! < 220) nonBg += 1
+    }
+    expect(nonBg).toBeGreaterThan(200)
   })
 })
 

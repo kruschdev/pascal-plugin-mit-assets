@@ -188,12 +188,12 @@ function buildSofaFamily(
     }
   }
 
-  // Accent throw pillows near armrests
+  // Accent throw pillows resting cleanly in front of the reclined backrest cushions (zero clipping)
   const pillowY = seatY + seatH * 0.55 + h * 0.12
-  const pillowZ = -d / 2 + backT + d * 0.22
-  addThrowPillow(g, -innerW / 2 + 0.16, pillowY, pillowZ, 0.26, 0.26, 0.1, 0.35, opts.pillowMat)
+  const pillowZ = -d / 2 + backT + backCushionD + 0.085
+  addThrowPillow(g, -innerW / 2 + 0.17, pillowY, pillowZ, 0.25, 0.25, 0.095, 0.32, opts.pillowMat)
   if (opts.seats >= 2) {
-    addThrowPillow(g, innerW / 2 - 0.16, pillowY, pillowZ, 0.26, 0.26, 0.1, -0.35, opts.pillowMat)
+    addThrowPillow(g, innerW / 2 - 0.17, pillowY, pillowZ, 0.25, 0.25, 0.095, -0.32, opts.pillowMat)
   }
 
   return g
@@ -265,30 +265,23 @@ function buildBed(
   const matZ = hbT * 0.45
   addRoundedRectExtrude(g, matW, matD, mattressH, 0.07, 0, mattressY, matZ, p.ceramicWhite)
 
-  // Folded duvet / comforter over lower 66% of mattress
+  // Folded duvet / comforter cleanly raised proud of mattress top (zero coplanar Z-fighting)
   const duvetD = matD * 0.66
-  const duvetZ = matZ + (matD - duvetD) / 2 + 0.01
+  const duvetH = mattressH * 0.36
+  const duvetZ = matZ + (matD - duvetD) / 2 + 0.014
+  const duvetY = mattressY + mattressH * 0.5 + duvetH * 0.42
+  addRoundedRectExtrude(g, matW + 0.05, duvetD, duvetH, 0.06, 0, duvetY, duvetZ, p.fabricAccent)
+  // Folded cuff collar proudly layered above duvet
+  const cuffH = mattressH * 0.24
   addRoundedRectExtrude(
     g,
-    matW + 0.04,
-    duvetD,
-    mattressH * 0.36,
-    0.06,
-    0,
-    mattressY + mattressH * 0.48,
-    duvetZ,
-    p.fabricAccent,
-  )
-  // Folded cuff collar on top of duvet
-  addRoundedRectExtrude(
-    g,
-    matW + 0.045,
+    matW + 0.058,
     duvetD * 0.18,
-    mattressH * 0.24,
+    cuffH,
     0.05,
     0,
-    mattressY + mattressH * 0.64,
-    duvetZ - duvetD * 0.41,
+    duvetY + duvetH * 0.5 + cuffH * 0.36,
+    duvetZ - duvetD * 0.4,
     p.fabricNeutral,
   )
 
@@ -443,18 +436,35 @@ export const FURNITURE_BUILDERS: Record<string, SlugBuilderFn> = {
 
   'bean-bag': (w, h, d, p) => {
     const g = new THREE.Group()
-    const rx = w * 0.48
-    const rz = d * 0.48
-    // Plump slouchy bottom body
-    addSphere(g, 1, 0, h * 0.34, 0, p.fabricAccent, [rx, h * 0.34, rz], 18)
-    // Backrest lobe leaning slightly toward -Z
-    addSphere(g, 1, 0, h * 0.62, -d * 0.14, p.fabricAccent, [rx * 0.72, h * 0.34, rz * 0.62], 16)
-    // Top gathered teardrop peak + stitched handle loop
-    addSphere(g, 1, 0, h * 0.84, -d * 0.2, p.fabricAccent, [rx * 0.32, h * 0.15, rz * 0.3], 12)
-    addTorus(g, 0.045, 0.012, 0, h * 0.96, -d * 0.22, p.fabricNeutral, [0, Math.PI / 2, 0])
-    // Soft seat bolster contour + perimeter seam piping
-    addSphere(g, 1, 0, h * 0.24, d * 0.14, p.fabricAccent, [rx * 0.82, h * 0.2, rz * 0.74], 14)
-    addTorus(g, rx * 0.88, 0.014, 0, h * 0.12, 0, p.fabricNeutral, [Math.PI / 2, 0, 0])
+    // Single sculpted smooth pear-shaped slouchy bean-bag pouf (zero intersecting faceted spheres)
+    const rx = w * 0.49
+    const rz = d * 0.49
+    const geo = new THREE.SphereGeometry(1, 28, 22)
+    const pos = geo.attributes.position!
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i)
+      const vy = pos.getY(i)
+      const vz = pos.getZ(i)
+      // Normalize height t in [0..1] from bottom (-1) to top (+1)
+      const t = (vy + 1) * 0.5
+      // Pear profile: plump wide base tapering organically to gathered backrest peak toward -Z
+      const radialScale = t < 0.22 ? 0.78 + (t / 0.22) * 0.24 : 1.02 - Math.pow((t - 0.22) / 0.78, 1.35) * 0.68
+      // Subtle organic seat indentation on front-upper (+Z) slope
+      const seatDip = vz > 0.1 && t > 0.25 && t < 0.75 ? Math.sin(((t - 0.25) / 0.5) * Math.PI) * vz * 0.14 : 0
+      // Lean peak gently backward toward -Z for backrest support
+      const backLeanZ = -Math.pow(t, 1.6) * 0.26
+      // Flatten bottom slightly so it sits naturally on the floor
+      const yOut = Math.pow(t, 0.92) * h * 0.96 - seatDip * h * 0.25
+      pos.setXYZ(i, vx * rx * radialScale, Math.max(0, yOut), (vz * radialScale + backLeanZ) * rz)
+    }
+    geo.computeVertexNormals()
+    const body = new THREE.Mesh(geo, p.fabricAccent)
+    g.add(body)
+    // Stitched top carry handle loop, snug piped welt & tucked anti-slip floor pad
+    addTorus(g, 0.038, 0.01, 0, h * 0.955, -d * 0.13, p.fabricNeutral, [0, Math.PI / 2, 0])
+    addTorus(g, rx * 0.76, 0.01, 0, h * 0.14, 0, p.fabricNeutral, [Math.PI / 2, 0, 0])
+    addCyl(g, rx * 0.52, rx * 0.56, 0.014, 0, 0.007, 0, p.rubberBlack, 20)
+    addCyl(g, 0.022, 0.03, 0.018, 0, h * 0.92, -d * 0.13, p.fabricNeutral, 12)
     return g
   },
 
@@ -671,15 +681,16 @@ export const FURNITURE_BUILDERS: Record<string, SlugBuilderFn> = {
       addBox(g, w - post * 2, 0.028, d - post * 2, 0, bunkY - 0.01, 0, p.woodLight)
       // Mattress
       addRoundedRectExtrude(g, w - post * 2.2, d - post * 2.2, matH, 0.05, 0, bunkY + matH / 2 + 0.01, 0, p.ceramicWhite)
-      // Duvet over right 65%
+      // Duvet over right 65% (cleanly raised proud above mattress top, zero Z-fighting)
+      const duvetH = matH * 0.36
       addRoundedRectExtrude(
         g,
         (w - post * 2.2) * 0.65,
-        d - post * 2.1,
-        matH * 0.38,
+        d - post * 2.02,
+        duvetH,
         0.04,
         w * 0.14,
-        bunkY + matH + 0.015,
+        bunkY + matH + duvetH * 0.45 + 0.014,
         0,
         idx === 0 ? p.fabricAccent : p.paintBlue,
       )
@@ -982,13 +993,15 @@ export const FURNITURE_BUILDERS: Record<string, SlugBuilderFn> = {
       addBox(g, innerW, innerT, d * 0.98, 0, sy, 0, p.paintWhite)
     }
 
-    // Bottom 2 cubbies outfitted with signature DRÖNA fabric storage boxes + finger pulls
+    // Bottom 2 cubbies outfitted with flat DRÖNA fabric storage boxes (bottom drawer slid cleanly forward)
     for (let i = 0; i < 2; i++) {
       const cy = outerT + cubbyH / 2 + i * (cubbyH + innerT)
       const boxMat = i === 0 ? p.fabricAccent : p.fabricNeutral
-      addBox(g, innerW * 0.92, cubbyH * 0.88, d * 0.9, 0, cy, 0.01, boxMat)
-      // Finger pull cutout bar
-      addBox(g, 0.1, 0.026, 0.015, 0, cy + cubbyH * 0.16, d * 0.46, p.metalDark)
+      const boxD = d * 0.86
+      const boxZ = i === 0 ? 0.04 : 0.01
+      addBox(g, innerW * 0.9, cubbyH * 0.86, boxD, 0, cy, boxZ, boxMat)
+      // Finger pull cutout bar proudly offset from drawer front face
+      addBox(g, 0.11, 0.026, 0.016, 0, cy + cubbyH * 0.16, boxZ + boxD / 2 + 0.008, p.metalDark)
     }
     return g
   },
@@ -1264,7 +1277,7 @@ export const FURNITURE_BUILDERS: Record<string, SlugBuilderFn> = {
     // Iconic ceiling-suspended mid-century steel hearth (Gyrofocus-style, 0.92 x 2.4 x 0.92)
     const r = Math.min(w, d) * 0.48
     const bowlY = h * 0.2
-    const flueR = r * 0.24
+    const flueR = r * 0.22
 
     // Ceiling mounting flange plate at y = h
     addCyl(g, flueR * 1.9, flueR * 1.9, 0.04, 0, h - 0.02, 0, p.metalDark, 20)
@@ -1274,17 +1287,21 @@ export const FURNITURE_BUILDERS: Record<string, SlugBuilderFn> = {
     addCyl(g, flueR, flueR, flueH, 0, flueBottom + flueH / 2, 0, p.metalDark, 18)
 
     // Sculpted conical upper hood & curved rounded underside fire bowl
-    addCyl(g, flueR * 1.1, r * 0.98, r * 0.76, 0, bowlY + r * 0.56, 0, p.metalDark, 24)
-    addSphere(g, 1, 0, bowlY + r * 0.08, 0, p.metalDark, [r, r * 0.42, r], 22)
-    // Rim collar around fire chamber
+    addCyl(g, flueR * 1.1, r * 0.98, r * 0.78, 0, bowlY + r * 0.56, 0, p.metalDark, 26)
+    addSphere(g, 1, 0, bowlY + r * 0.08, 0, p.metalDark, [r, r * 0.42, r], 24)
+    // Rim collar around fire chamber equator
     addTorus(g, r * 0.96, 0.024, 0, bowlY + r * 0.18, 0, p.metalDark, [Math.PI / 2, 0, 0])
 
-    // Recessed glowing firebox opening facing +Z
-    addBox(g, r * 1.15, r * 0.5, 0.06, 0, bowlY + r * 0.36, r * 0.78, p.emissiveRed)
-    addRoundedRectExtrude(g, r * 0.96, r * 0.5, 0.05, 0.04, 0, bowlY + r * 0.18, r * 0.42, p.emissiveRed)
-    // Logs & glowing flame core visible at opening
-    addCyl(g, 0.036, 0.04, r * 0.9, 0, bowlY + r * 0.24, r * 0.48, p.barkBrown, 8, [0.1, 0.2, Math.PI / 2])
-    addSphere(g, r * 0.2, 0, bowlY + r * 0.38, r * 0.55, p.emissiveWarm, [0.9, 1.2, 0.7], 12)
+    // Recessed front firebox hearth opening strictly clamped inside bowl/hood radius (never protrudes!)
+    addRoundedRectExtrude(g, r * 0.82, r * 0.44, 0.04, 0.04, 0, bowlY + r * 0.2, r * 0.26, p.emissiveRed)
+    // Crossed logs & compact glowing flame core nestled inside front hearth mouth
+    addCyl(g, 0.032, 0.036, r * 0.68, 0, bowlY + r * 0.26, r * 0.34, p.barkBrown, 8, [0.1, 0.2, Math.PI / 2])
+    addSphere(g, r * 0.16, 0, bowlY + r * 0.36, r * 0.38, p.emissiveWarm, [0.85, 1.15, 0.55], 12)
+    addSphere(g, r * 0.11, -r * 0.12, bowlY + r * 0.33, r * 0.4, p.emissiveRed, [0.75, 1.0, 0.5], 10)
+    // Dark steel hearth mouth framing cheeks flanking the opening
+    for (const sx of [-1, 1]) {
+      addBox(g, 0.035, r * 0.36, 0.08, sx * r * 0.46, bowlY + r * 0.34, r * 0.48, p.metalDark, [0, sx * 0.4, 0])
+    }
     return g
   },
 
@@ -1317,43 +1334,71 @@ export const FURNITURE_BUILDERS: Record<string, SlugBuilderFn> = {
 
   'table-lamp': (w, h, d, p) => {
     const g = new THREE.Group()
-    // Articulated architect desk/table lamp (0.29 x 0.74 x 0.67)
+    // Articulated architect desk/table lamp with exact kinematic joint connections (0.29 x 0.74 x 0.67)
     const baseR = Math.min(w * 0.48, 0.14)
-    const baseZ = -d * 0.28
+    const baseZ = -d * 0.26
+    const pivotY = 0.065
 
-    // Heavy circular base + toggle button
+    // Heavy circular base + brass pivot collar + toggle switch
     addCyl(g, baseR * 0.9, baseR, 0.036, 0, 0.018, baseZ, p.metalDark, 20)
     addCyl(g, 0.024, 0.03, 0.05, 0, 0.055, baseZ, p.metalCopper, 12)
     addCyl(g, 0.012, 0.012, 0.016, 0, 0.04, baseZ + baseR * 0.55, p.metalChrome, 8)
 
-    // Twin lower articulated parallel bars tilting backward
-    const lowerLen = h * 0.56
-    for (const side of [-1, 1]) {
-      addCyl(g, 0.008, 0.008, lowerLen, side * 0.022, 0.06 + lowerLen * 0.45, baseZ - 0.06, p.metalDark, 8, [-0.26, 0, 0])
-    }
-    // Elbow hinge drum
-    addCyl(g, 0.024, 0.024, 0.064, 0, 0.06 + lowerLen * 0.9, baseZ - 0.13, p.metalCopper, 12, [0, 0, Math.PI / 2])
+    // Exact elbow joint & shade knuckle coordinates so arms connect with zero floating gap
+    const elbowY = h * 0.56
+    const elbowZ = baseZ - d * 0.14
+    const lowerDy = elbowY - pivotY
+    const lowerDz = elbowZ - baseZ
+    const lowerLen = Math.hypot(lowerDy, lowerDz)
+    const lowerTilt = Math.atan2(lowerDz, lowerDy)
 
-    // Upper cantilevered boom arm reaching forward to +Z
-    const upperLen = d * 0.68
+    for (const side of [-1, 1]) {
+      addCyl(
+        g,
+        0.008,
+        0.008,
+        lowerLen,
+        side * 0.022,
+        (pivotY + elbowY) * 0.5,
+        (baseZ + elbowZ) * 0.5,
+        p.metalDark,
+        8,
+        [lowerTilt, 0, 0],
+      )
+    }
+    // Elbow hinge drum at exact (elbowY, elbowZ)
+    addCyl(g, 0.024, 0.024, 0.064, 0, elbowY, elbowZ, p.metalCopper, 12, [0, 0, Math.PI / 2])
+
+    // Shade knuckle pivot at top of conical lamp head
+    const headZ = d * 0.3
+    const headY = h * 0.78
+    const knuckleY = headY + 0.09
+    const knuckleZ = headZ - 0.02
+
+    // Upper cantilevered boom arm spanning directly from elbow joint to shade knuckle
+    const upperDy = knuckleY - elbowY
+    const upperDz = knuckleZ - elbowZ
+    const upperLen = Math.hypot(upperDy, upperDz)
+    const upperTilt = Math.atan2(upperDz, upperDy)
     addCyl(
       g,
       0.011,
       0.011,
       upperLen,
       0,
-      h * 0.76,
-      baseZ - 0.13 + upperLen * 0.44,
+      (elbowY + knuckleY) * 0.5,
+      (elbowZ + knuckleZ) * 0.5,
       p.metalDark,
       10,
-      [Math.PI / 2 - 0.28, 0, 0],
+      [upperTilt, 0, 0],
     )
+    // Brass ball knuckle joint + socket cap directly attaching arm to conical shade
+    addSphere(g, 0.022, 0, knuckleY, knuckleZ, p.metalCopper, undefined, 12)
+    addCyl(g, 0.028, 0.036, 0.05, 0, headY + 0.075, headZ - 0.01, p.metalCopper, 14, [0.2, 0, 0])
 
     // Conical metal shade head + glowing warm diffuser bulb at +Z
-    const headZ = d * 0.34
-    const headY = h * 0.78
-    addCyl(g, 0.042, baseR * 0.92, 0.16, 0, headY, headZ, p.metalDark, 20, [0.22, 0, 0])
-    addSphere(g, baseR * 0.48, 0, headY - 0.05, headZ + 0.01, p.emissiveWarm, undefined, 12)
+    addCyl(g, 0.038, baseR * 0.9, 0.16, 0, headY, headZ, p.metalDark, 20, [0.2, 0, 0])
+    addSphere(g, baseR * 0.46, 0, headY - 0.05, headZ + 0.01, p.emissiveWarm, undefined, 12)
     return g
   },
 

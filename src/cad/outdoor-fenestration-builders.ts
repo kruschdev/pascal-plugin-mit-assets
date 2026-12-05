@@ -842,44 +842,45 @@ const buildParkingSpot: SlugBuilderFn = (w, h, d, p) => {
 const buildPatioUmbrella: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
   const spanR = Math.min(w, d) * 0.5
-  const poleR = Math.max(0.012, spanR * 0.16)
+  const poleR = Math.min(0.036, Math.max(0.016, spanR * 0.04))
+  const baseR = Math.min(0.32, spanR * 0.32)
 
-  // Heavy circular cast-stone base + stainless collar
-  addCyl(g, spanR * 0.68, spanR * 0.74, h * 0.035, 0, h * 0.0175, 0, p.stoneDark, 20)
-  addCyl(g, poleR * 1.5, poleR * 1.7, h * 0.05, 0, h * 0.06, 0, p.metalBrushed, 14)
+  // Heavy circular cast-stone umbrella stand base + stainless collar
+  addCyl(g, baseR * 0.92, baseR, h * 0.035, 0, h * 0.0175, 0, p.stoneDark, 20)
+  addCyl(g, poleR * 1.7, poleR * 2.0, h * 0.06, 0, h * 0.06, 0, p.metalBrushed, 14)
 
-  // Tall vertical wood/aluminum umbrella mast + hand crank assembly
+  // Tall slender vertical wood/aluminum umbrella mast + hand crank assembly
   addCyl(g, poleR, poleR, h * 0.9, 0, h * 0.51, 0, p.woodWarm, 14)
-  addBox(g, poleR * 2.4, h * 0.045, poleR * 2.4, 0, h * 0.38, 0, p.metalDark)
-  addBox(g, poleR * 3.4, h * 0.012, poleR * 0.8, poleR * 1.8, h * 0.38, 0, p.metalChrome)
+  addBox(g, poleR * 2.8, h * 0.042, poleR * 2.8, 0, h * 0.36, 0, p.metalDark)
+  addBox(g, poleR * 4.5, h * 0.012, poleR * 0.9, poleR * 2.2, h * 0.36, 0, p.metalChrome)
 
-  // Runner collar + 8 structural support ribs
-  const canopyBottomY = h * 0.76
-  const canopyTopY = h * 0.94
-  addCyl(g, poleR * 1.65, poleR * 1.65, h * 0.03, 0, canopyBottomY - h * 0.04, 0, p.metalBrushed, 14)
+  // Runner collar + 8 structural support ribs radiating smoothly to canopy perimeter
+  const canopyBottomY = h * 0.72
+  const canopyTopY = h * 0.93
+  addCyl(g, poleR * 1.9, poleR * 1.9, h * 0.035, 0, canopyBottomY - h * 0.05, 0, p.metalBrushed, 14)
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2
     const ribHolder = new THREE.Group()
     ribHolder.rotation.y = a
     addBox(
       ribHolder,
-      spanR * 0.85,
+      spanR * 0.9,
       h * 0.008,
-      poleR * 0.45,
-      spanR * 0.42,
-      canopyBottomY + h * 0.02,
+      poleR * 0.55,
+      spanR * 0.45,
+      canopyBottomY + h * 0.015,
       0,
       p.metalBrushed,
-      [0, 0, 0.18],
+      [0, 0, 0.16],
     )
     g.add(ribHolder)
   }
 
-  // Faceted octagonal fabric umbrella canopy + scalloped valance skirt + vented wind-cap + finial
+  // Wide faceted octagonal fabric umbrella canopy + scalloped white valance skirt + vented wind-cap + finial
   addCyl(g, spanR * 0.16, spanR, canopyTopY - canopyBottomY, 0, (canopyTopY + canopyBottomY) * 0.5, 0, p.fabricAccent, 8)
-  addCyl(g, spanR, spanR * 0.98, h * 0.035, 0, canopyBottomY - h * 0.01, 0, p.paintWhite, 8)
-  addCyl(g, spanR * 0.05, spanR * 0.36, h * 0.04, 0, canopyTopY + h * 0.02, 0, p.fabricAccent, 8)
-  addCyl(g, poleR * 0.35, poleR * 0.9, h * 0.04, 0, h * 0.98, 0, p.metalChrome, 10)
+  addCyl(g, spanR, spanR * 0.985, h * 0.045, 0, canopyBottomY - h * 0.015, 0, p.paintWhite, 8)
+  addCyl(g, spanR * 0.05, spanR * 0.34, h * 0.042, 0, canopyTopY + h * 0.018, 0, p.fabricAccent, 8)
+  addCyl(g, poleR * 0.45, poleR * 1.0, h * 0.042, 0, h * 0.975, 0, p.metalChrome, 10)
 
   return normalizeAndGroundGroup(g, w, h, d)
 }
@@ -993,57 +994,59 @@ const buildTree: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
   const rx = w * 0.5
   const rz = d * 0.5
-  const trunkR = Math.min(rx, rz) * 0.24
+  const trunkR = Math.min(rx, rz) * 0.13
 
   // Flared root base & sturdy tapered bark trunk
-  addCyl(g, trunkR * 0.78, trunkR * 1.45, h * 0.14, 0, h * 0.07, 0, p.barkBrown, 10)
-  addCyl(g, trunkR * 0.58, trunkR * 0.82, h * 0.42, 0, h * 0.34, 0, p.barkBrown, 10)
+  addCyl(g, trunkR * 0.82, trunkR * 1.5, h * 0.14, 0, h * 0.07, 0, p.barkBrown, 10)
+  addCyl(g, trunkR * 0.56, trunkR * 0.86, h * 0.44, 0, h * 0.34, 0, p.barkBrown, 10)
 
-  // 4 angled primary structural boughs reaching into the crown
+  // 4 structural boughs rising cleanly from upper trunk directly into crown interior (zero bare sticks)
   const boughs: ReadonlyArray<readonly [number, number, number]> = [
-    [0.24, 0.18, 0.45],
-    [-0.24, 0.15, -0.42],
-    [0.14, -0.24, -0.38],
-    [-0.18, -0.22, 0.4],
+    [0.16, 0.12, 0.36],
+    [-0.16, 0.1, -0.34],
+    [0.1, -0.16, -0.32],
+    [-0.12, -0.14, 0.32],
   ]
   for (const [bx, bz, tilt] of boughs) {
     addCyl(
       g,
       trunkR * 0.24,
-      trunkR * 0.44,
-      h * 0.22,
-      bx * rx,
+      trunkR * 0.45,
+      h * 0.18,
+      bx * rx * 0.75,
       h * 0.56,
-      bz * rz,
+      bz * rz * 0.75,
       p.barkBrown,
       8,
-      [bz * 1.1, 0, -tilt],
+      [bz * 0.9, 0, -tilt],
     )
   }
 
-  // Layered multi-sphere organic broadleaf canopy (dark shaded lower, sunlit upper)
+  // Lush 12-lobe organic broadleaf canopy (dark shaded lower volume, sunlit upper foliage puffs)
   const canopyClusters: ReadonlyArray<readonly [number, number, number, number, boolean]> = [
-    [0, 0.76, 0, 0.74, false],
-    [0.4, 0.64, 0.26, 0.54, false],
-    [-0.42, 0.66, 0.22, 0.52, false],
-    [0.26, 0.65, -0.4, 0.54, false],
-    [-0.32, 0.68, -0.36, 0.52, false],
-    [0.34, 0.82, -0.14, 0.48, true],
-    [-0.3, 0.84, 0.18, 0.46, true],
-    [0.08, 0.88, 0.28, 0.44, true],
-    [-0.12, 0.9, -0.2, 0.42, true],
-    [0, 0.94, 0, 0.38, true],
+    [0, 0.72, 0, 0.78, false],
+    [0.44, 0.62, 0.28, 0.56, false],
+    [-0.44, 0.64, 0.24, 0.56, false],
+    [0.28, 0.63, -0.42, 0.56, false],
+    [-0.34, 0.66, -0.38, 0.54, false],
+    [0.02, 0.58, 0.42, 0.48, false],
+    [-0.04, 0.6, -0.44, 0.48, false],
+    [0.36, 0.8, -0.14, 0.5, true],
+    [-0.32, 0.82, 0.18, 0.48, true],
+    [0.08, 0.86, 0.28, 0.46, true],
+    [-0.12, 0.88, -0.22, 0.44, true],
+    [0, 0.93, 0, 0.42, true],
   ]
   for (const [cx, cy, cz, scaleFrac, isLight] of canopyClusters) {
     addSphere(
       g,
       1,
-      cx * rx * 0.72,
+      cx * rx * 0.68,
       cy * h,
-      cz * rz * 0.72,
+      cz * rz * 0.68,
       isLight ? p.foliageLight : p.foliageDark,
-      [rx * scaleFrac, h * 0.14 * scaleFrac * 1.4, rz * scaleFrac],
-      10,
+      [rx * scaleFrac, h * 0.16 * scaleFrac * 1.4, rz * scaleFrac],
+      12,
     )
   }
 
@@ -1054,19 +1057,19 @@ const buildFirTree: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
   const rx = w * 0.5
   const rz = d * 0.5
-  const trunkR = Math.min(rx, rz) * 0.26
+  const trunkR = Math.min(rx, rz) * 0.15
 
   // Tapered bark trunk visible at lower section
-  addCyl(g, trunkR * 0.45, trunkR, h * 0.36, 0, h * 0.18, 0, p.barkBrown, 10)
+  addCyl(g, trunkR * 0.45, trunkR, h * 0.34, 0, h * 0.17, 0, p.barkBrown, 10)
 
-  // 7 stacked faceted conical evergreen bough tiers tapering cleanly to spire
-  const tiers = 7
+  // 8 lush overlapping faceted conical evergreen bough tiers tapering cleanly to spire
+  const tiers = 8
   for (let i = 0; i < tiers; i++) {
     const frac = i / (tiers - 1)
-    const tierY = h * (0.24 + frac * 0.66)
-    const tierH = h * (0.22 - frac * 0.08)
-    const botR = Math.max(0.02, (1 - frac * 0.78) * 1.0)
-    const topR = i === tiers - 1 ? 0.005 : botR * 0.26
+    const tierY = h * (0.2 + frac * 0.72)
+    const tierH = h * (0.24 - frac * 0.1)
+    const botR = Math.max(0.04, (1 - frac * 0.8) * 1.0)
+    const topR = i === tiers - 1 ? 0.008 : botR * 0.28
     const mesh = addCyl(
       g,
       topR,
@@ -1076,8 +1079,8 @@ const buildFirTree: SlugBuilderFn = (w, h, d, p) => {
       tierY,
       0,
       i % 2 === 0 ? p.foliageDark : p.foliageLight,
-      7,
-      [0, i * 0.45, 0],
+      9,
+      [0, i * 0.38, 0],
     )
     mesh.scale.set(rx, 1, rz)
   }
@@ -1089,63 +1092,63 @@ const buildPalm: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
   const rx = w * 0.5
   const rz = d * 0.5
-  const trunkR = Math.min(rx, rz) * 0.22
+  const trunkR = Math.min(rx, rz) * 0.11
 
   // Gently curving segmented ring-bark palm trunk
   const segments = 9
-  const trunkTopY = h * 0.78
+  const trunkTopY = h * 0.76
   const segH = trunkTopY / segments
   let topX = 0
   for (let i = 0; i < segments; i++) {
     const t = i / (segments - 1)
     const curveX = Math.sin(t * Math.PI * 0.75) * rx * 0.18
-    const rBot = trunkR * (1.28 - t * 0.5)
-    const rTop = trunkR * (1.2 - t * 0.52)
-    addCyl(g, rTop, rBot, segH * 1.08, curveX, (i + 0.5) * segH, 0, p.barkBrown, 10, [0, 0, -0.05 * Math.cos(t * 2)])
+    const rBot = trunkR * (1.32 - t * 0.52)
+    const rTop = trunkR * (1.22 - t * 0.54)
+    addCyl(g, rTop, rBot, segH * 1.08, curveX, (i + 0.5) * segH, 0, p.barkBrown, 10, [0, 0, -0.06 * Math.cos(t * 2)])
     topX = curveX
   }
 
   // Green crownshaft + 3 coconuts tucked beneath fronds
-  addCyl(g, trunkR * 0.75, trunkR * 0.68, h * 0.09, topX, trunkTopY + h * 0.03, 0, p.foliageDark, 10)
+  addCyl(g, trunkR * 0.82, trunkR * 0.74, h * 0.08, topX, trunkTopY + h * 0.03, 0, p.foliageDark, 10)
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2
     addSphere(
       g,
-      trunkR * 0.46,
-      topX + Math.cos(a) * trunkR * 0.8,
+      trunkR * 0.54,
+      topX + Math.cos(a) * trunkR * 0.9,
       trunkTopY + h * 0.01,
-      Math.sin(a) * trunkR * 0.8,
+      Math.sin(a) * trunkR * 0.9,
       p.woodDark,
       undefined,
       8,
     )
   }
 
-  // 10 gracefully arching multi-segment palm fronds radiating 360 deg
+  // 10 gracefully arching multi-segment palm fronds radiating 360 deg with wide tropical spread
   const fronds = 10
   for (let i = 0; i < fronds; i++) {
     const a = (i / fronds) * Math.PI * 2
     const upper = i % 2 === 0
     const frondHolder = new THREE.Group()
-    frondHolder.position.set(topX, trunkTopY + h * 0.06, 0)
+    frondHolder.position.set(topX, trunkTopY + h * 0.055, 0)
     frondHolder.rotation.y = a
 
-    const span = Math.max(rx, rz) * (upper ? 0.82 : 0.96)
+    const span = Math.max(rx, rz) * (upper ? 0.84 : 0.98)
     const matFrond = upper ? p.foliageLight : p.foliageDark
-    // Inner rising segment
-    addBox(frondHolder, span * 0.46, h * 0.015, span * 0.24, span * 0.22, h * (upper ? 0.07 : 0.03), 0, matFrond, [
+    // Inner rising petiole & leaflets
+    addBox(frondHolder, span * 0.44, h * 0.015, span * 0.22, span * 0.21, h * (upper ? 0.075 : 0.035), 0, matFrond, [
       0,
       0,
-      upper ? 0.42 : 0.18,
+      upper ? 0.44 : 0.2,
     ])
-    // Mid arching segment
-    addBox(frondHolder, span * 0.46, h * 0.014, span * 0.28, span * 0.58, h * (upper ? 0.1 : 0.02), 0, matFrond, [
+    // Mid arching frond blade
+    addBox(frondHolder, span * 0.46, h * 0.014, span * 0.26, span * 0.56, h * (upper ? 0.11 : 0.025), 0, matFrond, [
       0,
       0,
-      upper ? -0.12 : -0.35,
+      upper ? -0.14 : -0.34,
     ])
-    // Outer drooping tip
-    addBox(frondHolder, span * 0.34, h * 0.012, span * 0.16, span * 0.86, h * (upper ? 0.04 : -0.05), 0, matFrond, [
+    // Outer drooping frond tip
+    addBox(frondHolder, span * 0.34, h * 0.012, span * 0.15, span * 0.84, h * (upper ? 0.045 : -0.055), 0, matFrond, [
       0,
       0,
       -0.72,

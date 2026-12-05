@@ -53,16 +53,69 @@ function addRecessedBasin(
   drainMat: THREE.Material,
   darkInterior: THREE.Material,
 ): void {
-  const rimT = 0.022
-  const rimH = 0.016
-  // Perimeter lip framing the basin recess
-  addBox(g, bw, rimH, rimT, x, counterTopY + rimH / 2, z - bd / 2 + rimT / 2, rimMat)
-  addBox(g, bw, rimH, rimT, x, counterTopY + rimH / 2, z + bd / 2 - rimT / 2, rimMat)
-  addBox(g, rimT, rimH, bd - rimT * 2, x - bw / 2 + rimT / 2, counterTopY + rimH / 2, z, rimMat)
-  addBox(g, rimT, rimH, bd - rimT * 2, x + bw / 2 - rimT / 2, counterTopY + rimH / 2, z, rimMat)
-  // Recessed dark bowl floor + metallic drain strainer
-  addBox(g, bw - rimT * 2, 0.012, bd - rimT * 2, x, counterTopY + 0.004, z, darkInterior)
-  addCyl(g, 0.026, 0.026, 0.008, x, counterTopY + 0.012, z - bd * 0.06, drainMat, 12)
+  const rimT = 0.024
+  const rimH = 0.022
+  // Perimeter lip framing the basin recess (cleanly proud above countertop)
+  addBox(g, bw, rimH, rimT, x, counterTopY + rimH / 2 + 0.002, z - bd / 2 + rimT / 2, rimMat)
+  addBox(g, bw, rimH, rimT, x, counterTopY + rimH / 2 + 0.002, z + bd / 2 - rimT / 2, rimMat)
+  addBox(g, rimT, rimH, bd - rimT * 2, x - bw / 2 + rimT / 2, counterTopY + rimH / 2 + 0.002, z, rimMat)
+  addBox(g, rimT, rimH, bd - rimT * 2, x + bw / 2 - rimT / 2, counterTopY + rimH / 2 + 0.002, z, rimMat)
+  // Recessed dark bowl floor + metallic drain strainer (proud of counter deck, zero Z-fighting)
+  addBox(g, bw - rimT * 2.1, 0.01, bd - rimT * 2.1, x, counterTopY + 0.008, z, darkInterior)
+  addCyl(g, 0.026, 0.026, 0.008, x, counterTopY + 0.016, z - bd * 0.06, drainMat, 12)
+}
+
+/** Build a true hollow rounded-rectangle shell using Shape + Shape.holes (zero sealed-top triangulation). */
+function addHollowRoundedWall(
+  g: THREE.Group,
+  outerW: number,
+  outerD: number,
+  wallH: number,
+  wallT: number,
+  outerR: number,
+  x: number,
+  bottomY: number,
+  z: number,
+  mat: THREE.Material,
+): THREE.Mesh {
+  const mkRoundedPts = (rw: number, rd: number, r: number): THREE.Shape => {
+    const cr = Math.min(r, rw * 0.46, rd * 0.46)
+    const hw = rw / 2
+    const hd = rd / 2
+    const s = new THREE.Shape()
+    s.moveTo(-hw + cr, -hd)
+    s.lineTo(hw - cr, -hd)
+    s.quadraticCurveTo(hw, -hd, hw, -hd + cr)
+    s.lineTo(hw, hd - cr)
+    s.quadraticCurveTo(hw, hd, hw - cr, hd)
+    s.lineTo(-hw + cr, hd)
+    s.quadraticCurveTo(-hw, hd, -hw, hd - cr)
+    s.lineTo(-hw, -hd + cr)
+    s.quadraticCurveTo(-hw, -hd, -hw + cr, -hd)
+    return s
+  }
+
+  const shape = mkRoundedPts(outerW, outerD, outerR)
+  const iw = Math.max(0.08, outerW - wallT * 2)
+  const id = Math.max(0.08, outerD - wallT * 2)
+  const ir = Math.max(0.02, outerR - wallT * 0.8)
+  const hole = new THREE.Path(mkRoundedPts(iw, id, ir).getPoints(24).reverse())
+  shape.holes.push(hole)
+
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: wallH,
+    bevelEnabled: true,
+    bevelThickness: Math.min(0.016, wallH * 0.04),
+    bevelSize: Math.min(0.012, wallT * 0.15),
+    bevelSegments: 2,
+    curveSegments: 16,
+  })
+  // ExtrudeGeometry extrudes along +Z; rotate -PI/2 around X so extrusion rises along +Y
+  geom.rotateX(-Math.PI / 2)
+  const mesh = new THREE.Mesh(geom, mat)
+  mesh.position.set(x, bottomY, z)
+  g.add(mesh)
+  return mesh
 }
 
 function addCooktopBurners(
@@ -341,12 +394,12 @@ export const KITCHEN_BATH_BUILDERS: Record<string, SlugBuilderFn> = {
     addBox(g, w * 0.92, toeH, bodyD * 0.88, 0, toeH / 2, bodyZ, p.metalDark)
     addBox(g, w * 0.94, bodyH, bodyD, 0, bodyY, bodyZ, p.woodDark)
 
-    // Vertical decorative architectural wood slats across guest-facing front (+Z face of base)
+    // Vertical decorative architectural wood slats proudly offset from base core (+Z face)
     const slatCount = 18
     const spanW = w * 0.92
     for (let i = 0; i < slatCount; i++) {
       const sx = -spanW / 2 + (spanW / (slatCount - 1)) * i
-      addBox(g, 0.034, bodyH - 0.02, 0.026, sx, bodyY, bodyZ + bodyD / 2 + 0.012, p.woodWarm)
+      addBox(g, 0.034, bodyH - 0.02, 0.026, sx, bodyY, bodyZ + bodyD / 2 + 0.018, p.woodWarm)
     }
 
     // Horizontal chrome bar footrest rail along guest overhang side (+Z)
@@ -426,10 +479,10 @@ export const KITCHEN_BATH_BUILDERS: Record<string, SlugBuilderFn> = {
       addBox(g, 0.022, 0.022, 0.045, -w * 0.4, upY + oy, d * 0.48, p.metalDark)
     }
 
-    // Recessed ice & water dispenser alcove on front door
-    addBox(g, w * 0.34, 0.28, 0.022, w * 0.05, upY - 0.02, d * 0.478, p.plasticDark)
-    addBox(g, w * 0.24, 0.05, 0.01, w * 0.05, upY + 0.08, d * 0.49, p.screenGlow)
-    addBox(g, w * 0.14, 0.12, 0.012, w * 0.05, upY - 0.05, d * 0.488, p.metalDark)
+    // Recessed ice & water dispenser alcove proudly offset from door face (zero Z-fighting)
+    addBox(g, w * 0.34, 0.28, 0.022, w * 0.05, upY - 0.02, d * 0.494, p.plasticDark)
+    addBox(g, w * 0.24, 0.05, 0.012, w * 0.05, upY + 0.08, d * 0.508, p.screenGlow)
+    addBox(g, w * 0.14, 0.12, 0.012, w * 0.05, upY - 0.05, d * 0.506, p.metalDark)
     return g
   },
 
@@ -480,13 +533,13 @@ export const KITCHEN_BATH_BUILDERS: Record<string, SlugBuilderFn> = {
       addCyl(g, 0.024, 0.026, 0.032, i * (w * 0.16), ctrlY, d * 0.495, p.metalChrome, 12, [Math.PI / 2, 0, 0])
     }
 
-    // Main oven door with wide tubular chrome handle & tinted glass window
+    // Main oven door with wide tubular chrome handle & tinted glass window (cleanly proud)
     const ovenH = bodyH * 0.62
     const ovenY = footH + bodyH * 0.16 + ovenH / 2
-    addRoundedRectExtrude(g, w * 0.94, 0.045, ovenH, 0.016, 0, ovenY, d * 0.47, p.metalChrome)
-    addBox(g, w * 0.72, ovenH * 0.56, 0.016, 0, ovenY - 0.02, d * 0.49, p.plasticDark)
-    addBox(g, w * 0.66, ovenH * 0.48, 0.01, 0, ovenY - 0.02, d * 0.498, p.glass)
-    addCyl(g, 0.013, 0.013, w * 0.78, 0, ovenY + ovenH * 0.36, d * 0.52, p.metalBrushed, 10, [0, 0, Math.PI / 2])
+    addRoundedRectExtrude(g, w * 0.94, 0.045, ovenH, 0.016, 0, ovenY, d * 0.474, p.metalChrome)
+    addBox(g, w * 0.72, ovenH * 0.56, 0.016, 0, ovenY - 0.02, d * 0.504, p.plasticDark)
+    addBox(g, w * 0.66, ovenH * 0.48, 0.012, 0, ovenY - 0.02, d * 0.514, p.glass)
+    addCyl(g, 0.013, 0.013, w * 0.78, 0, ovenY + ovenH * 0.36, d * 0.532, p.metalBrushed, 10, [0, 0, Math.PI / 2])
     // Lower warming drawer
     addBox(g, w * 0.92, bodyH * 0.13, 0.032, 0, footH + bodyH * 0.075, d * 0.468, p.metalChrome)
 
@@ -598,14 +651,14 @@ export const KITCHEN_BATH_BUILDERS: Record<string, SlugBuilderFn> = {
     // Thick end-grain butcher block cutting board + chef knife resting on it (0.27 x 0.07 x 0.41)
     const boardH = h * 0.55
     addRoundedRectExtrude(g, w, d * 0.84, boardH, 0.032, 0, boardH / 2, d * 0.08, p.woodWarm)
-    // Contrasting dark-wood inlay strip
-    addBox(g, w * 0.14, boardH + 0.003, d * 0.82, -w * 0.22, boardH / 2, d * 0.08, p.woodDark)
+    // Contrasting dark-wood inlay strip (cleanly raised proud on top surface only)
+    addBox(g, w * 0.14, 0.005, d * 0.8, -w * 0.22, boardH + 0.0025, d * 0.08, p.woodDark)
     // Integrated paddle handle at -Z with metal hanging grommet
     addRoundedRectExtrude(g, w * 0.34, d * 0.22, boardH * 0.82, 0.022, 0, boardH / 2, -d * 0.39, p.woodWarm)
-    addTorus(g, 0.016, 0.005, 0, boardH * 0.92, -d * 0.42, p.metalDark, [Math.PI / 2, 0, 0])
-    // Chef's knife resting diagonally on top surface
+    addTorus(g, 0.016, 0.005, 0, boardH * 0.94, -d * 0.42, p.metalDark, [Math.PI / 2, 0, 0])
+    // Chef's knife resting cleanly on top surface (+0.006m clearance)
     const knife = new THREE.Group()
-    knife.position.set(w * 0.08, boardH + 0.014, d * 0.06)
+    knife.position.set(w * 0.08, boardH + 0.012, d * 0.06)
     knife.rotation.y = 0.26
     addBox(knife, 0.034, 0.006, d * 0.44, 0, 0, -d * 0.1, p.metalChrome)
     addRoundedRectExtrude(knife, 0.024, d * 0.26, 0.022, 0.008, 0, 0.006, d * 0.22, p.woodDark)
@@ -784,52 +837,67 @@ export const KITCHEN_BATH_BUILDERS: Record<string, SlugBuilderFn> = {
 
   bathtub: (w, h, d, p) => {
     const g = new THREE.Group()
-    // Luxury freestanding soaking bathtub with floor-mounted chrome tub filler (2.34 x 0.79 x 1.11)
+    // Luxury freestanding hollow soaking bathtub with connected floor-mounted chrome tub filler
+    const tubW = w * 0.88
+    const tubX = -w * 0.04
     const tubH = h * 0.78
-    const rimT = 0.1
+    const wallT = 0.095
+    const baseH = tubH * 0.18
 
-    // Sculpted stepped base plinth + rounded soaking tub outer shell
-    addRoundedRectExtrude(g, w * 0.82, d * 0.84, tubH * 0.18, 0.28, -w * 0.04, tubH * 0.09, 0, p.ceramicMatte)
-    addRoundedRectExtrude(g, w * 0.88, d, tubH * 0.86, 0.36, -w * 0.04, tubH * 0.56, 0, p.ceramicWhite)
-    // Recessed soaking interior floor + glossy rim border + contoured backrest slope
-    addRoundedRectExtrude(g, w * 0.88 - rimT * 2, d - rimT * 2, 0.035, 0.28, -w * 0.04, tubH * 0.94, 0, p.stoneLight)
-    addBox(g, 0.14, tubH * 0.5, d * 0.55, -w * 0.4, tubH * 0.55, 0, p.ceramicWhite, [0, 0, -0.35])
-    // Center chrome drain & overflow slot
-    addCyl(g, 0.036, 0.036, 0.012, -w * 0.04, tubH * 0.96, 0, p.metalChrome, 14)
+    // Sculpted stepped base plinth + true recessed inner floor
+    addRoundedRectExtrude(g, tubW * 0.92, d * 0.88, baseH, 0.28, tubX, baseH / 2, 0, p.ceramicMatte)
+    addRoundedRectExtrude(g, tubW - wallT * 1.6, d - wallT * 1.6, 0.04, 0.24, tubX, baseH + 0.02, 0, p.stoneLight)
+    // True hollow soaking tub outer shell via Shape.holes (never sealed over!)
+    addHollowRoundedWall(g, tubW, d, tubH - baseH, wallT, 0.36, tubX, baseH, 0, p.ceramicWhite)
+    // Contoured interior backrest slope strictly inside hollow cavity
+    addBox(g, 0.14, tubH * 0.52, d * 0.52, tubX - tubW * 0.35, baseH + tubH * 0.36, 0, p.ceramicWhite, [0, 0, -0.32])
+    // Center chrome drain on recessed inner floor + inner overflow slot
+    addCyl(g, 0.036, 0.036, 0.012, tubX + tubW * 0.12, baseH + 0.046, 0, p.metalChrome, 14)
 
-    // Freestanding floor-mounted chrome tub filler column & curved spout at +X end
-    const fx = w * 0.46
-    addCyl(g, 0.055, 0.062, 0.025, fx, 0.0125, -d * 0.18, p.metalChrome, 16)
-    addCyl(g, 0.018, 0.022, h * 0.92, fx, h * 0.47, -d * 0.18, p.metalChrome, 14)
-    addCyl(g, 0.016, 0.016, 0.24, fx - 0.1, h * 0.94, -d * 0.14, p.metalChrome, 12, [0, 0, Math.PI / 2 - 0.12])
-    addCyl(g, 0.013, 0.01, 0.18, fx + 0.04, h * 0.82, -d * 0.24, p.metalBrushed, 10)
+    // Freestanding floor-mounted chrome tub filler column & connected gooseneck spout at +X end
+    const fx = w * 0.45
+    const fz = -d * 0.14
+    const colTopY = h * 0.93
+    addCyl(g, 0.055, 0.062, 0.026, fx, 0.013, fz, p.metalChrome, 16)
+    addCyl(g, 0.02, 0.024, colTopY, fx, colTopY / 2, fz, p.metalChrome, 14)
+    // Seamless elbow joint + horizontal spout reaching over tub rim + downward aerator tip
+    addSphere(g, 0.024, fx, colTopY, fz, p.metalChrome, undefined, 12)
+    addCyl(g, 0.016, 0.016, 0.26, fx - 0.13, colTopY, fz, p.metalChrome, 12, [0, 0, Math.PI / 2])
+    addSphere(g, 0.018, fx - 0.26, colTopY, fz, p.metalChrome, undefined, 10)
+    addCyl(g, 0.014, 0.012, 0.06, fx - 0.26, colTopY - 0.03, fz, p.metalChrome, 10)
+    // Docked hand-shower wand connected by bracket to riser
+    addBox(g, 0.06, 0.02, 0.02, fx + 0.03, h * 0.78, fz, p.metalChrome)
+    addCyl(g, 0.014, 0.011, 0.18, fx + 0.055, h * 0.78, fz, p.metalBrushed, 10)
     return g
   },
 
   tub: (w, h, d, p) => {
     const g = new THREE.Group()
-    // Standard alcove rectangular porcelain bathtub (1.75 x 0.62 x 0.85)
+    // Standard alcove hollow rectangular porcelain bathtub (1.75 x 0.62 x 0.85)
     const rimT = 0.085
-    const tubH = h * 0.88
+    const tubH = h * 0.86
+    const floorH = tubH * 0.18
 
-    // Clean front apron & perimeter shell walls creating recessed cavity
-    addBox(g, w, tubH, rimT, 0, tubH / 2, d / 2 - rimT / 2, p.ceramicWhite)
-    addBox(g, w, tubH, rimT, 0, tubH / 2, -d / 2 + rimT / 2, p.ceramicWhite)
-    addBox(g, rimT * 1.4, tubH, d - rimT * 2, -w / 2 + rimT * 0.7, tubH / 2, 0, p.ceramicWhite)
-    addBox(g, rimT * 1.4, tubH, d - rimT * 2, w / 2 - rimT * 0.7, tubH / 2, 0, p.ceramicWhite)
-    // Interior tub floor & subtle sloped backrest
-    addBox(g, w - rimT * 2.4, tubH * 0.22, d - rimT * 2, 0, tubH * 0.11, 0, p.ceramicMatte)
-    addBox(g, 0.18, tubH * 0.62, d - rimT * 2.2, -w / 2 + rimT * 1.8, tubH * 0.48, 0, p.ceramicWhite, [0, 0, -0.32])
-    // Top overhanging lip rim
-    addBox(g, w + 0.01, 0.032, rimT * 1.15, 0, tubH, d / 2 - rimT / 2, p.ceramicWhite)
-    addBox(g, w + 0.01, 0.032, rimT * 1.15, 0, tubH, -d / 2 + rimT / 2, p.ceramicWhite)
+    // Solid bottom floor pan + true hollow rectangular perimeter walls via Shape.holes
+    addBox(g, w * 0.98, floorH, d * 0.98, 0, floorH / 2, 0, p.ceramicMatte)
+    addHollowRoundedWall(g, w, d, tubH - floorH, rimT, 0.06, 0, floorH, 0, p.ceramicWhite)
+    // Interior sloped backrest strictly inside hollow cavity
+    addBox(g, 0.16, tubH * 0.56, d - rimT * 2.3, -w / 2 + rimT * 1.9, floorH + tubH * 0.34, 0, p.ceramicWhite, [
+      0,
+      0,
+      -0.32,
+    ])
 
-    // Chrome drain, overflow plate & bath filler spout + twin handles at +X end
-    addCyl(g, 0.032, 0.032, 0.01, w * 0.3, tubH * 0.225, 0, p.metalChrome, 14)
-    addCyl(g, 0.022, 0.022, 0.012, w / 2 - rimT * 1.42, tubH * 0.72, 0, p.metalChrome, 12, [0, 0, Math.PI / 2])
-    addCyl(g, 0.016, 0.018, 0.16, w / 2 - rimT * 1.1, h - 0.04, 0, p.metalChrome, 10, [0, 0, Math.PI / 2])
+    // Chrome drain, overflow plate & rim-mounted bath filler spout + twin handles at +X rim
+    const deckX = w / 2 - rimT * 0.5
+    addCyl(g, 0.032, 0.032, 0.012, w * 0.28, floorH + 0.008, 0, p.metalChrome, 14)
+    addCyl(g, 0.022, 0.022, 0.014, w / 2 - rimT - 0.006, tubH * 0.72, 0, p.metalChrome, 12, [0, 0, Math.PI / 2])
+    // Connected deck-mounted riser + curved filler spout extending inward over basin
+    addCyl(g, 0.022, 0.024, h - tubH + 0.01, deckX, tubH + (h - tubH) * 0.5, 0, p.metalChrome, 12)
+    addSphere(g, 0.022, deckX, h - 0.02, 0, p.metalChrome, undefined, 10)
+    addCyl(g, 0.015, 0.016, 0.16, deckX - 0.08, h - 0.02, 0, p.metalChrome, 10, [0, 0, Math.PI / 2])
     for (const sz of [-0.12, 0.12]) {
-      addCyl(g, 0.024, 0.024, 0.045, w / 2 - rimT * 0.65, h - 0.03, sz, p.metalChrome, 10)
+      addCyl(g, 0.024, 0.024, 0.055, deckX, tubH + 0.028, sz, p.metalChrome, 10)
     }
     return g
   },
@@ -1068,30 +1136,30 @@ export const KITCHEN_BATH_BUILDERS: Record<string, SlugBuilderFn> = {
     addBox(g, w, bodyH, d * 0.94, 0, bodyY, -d * 0.02, p.paintWhite)
     addRoundedRectExtrude(g, w, d, topH, 0.016, 0, h - topH / 2, 0, p.ceramicWhite)
 
-    // Upper control fascia bar: left detergent drawer, center rotary dial, right LED screen
+    // Upper control fascia bar: left detergent drawer, center rotary dial, right LED screen (cleanly proud)
     const ctrlH = bodyH * 0.18
     const ctrlY = h - topH - ctrlH / 2
-    addBox(g, w * 0.98, ctrlH, 0.02, 0, ctrlY, d * 0.455, p.ceramicMatte)
+    addBox(g, w * 0.98, ctrlH, 0.022, 0, ctrlY, d * 0.464, p.ceramicMatte)
     // Detergent pull-out drawer outline + slot handle
-    addBox(g, w * 0.28, ctrlH * 0.78, 0.016, -w * 0.32, ctrlY, d * 0.468, p.ceramicWhite)
-    addBox(g, w * 0.16, 0.014, 0.018, -w * 0.32, ctrlY + ctrlH * 0.18, d * 0.478, p.metalBrushed)
+    addBox(g, w * 0.28, ctrlH * 0.78, 0.016, -w * 0.32, ctrlY, d * 0.482, p.ceramicWhite)
+    addBox(g, w * 0.16, 0.014, 0.018, -w * 0.32, ctrlY + ctrlH * 0.18, d * 0.494, p.metalBrushed)
     // Center chrome rotary program selector dial
-    addCyl(g, ctrlH * 0.3, ctrlH * 0.34, 0.032, 0, ctrlY, d * 0.476, p.metalChrome, 16, [Math.PI / 2, 0, 0])
+    addCyl(g, ctrlH * 0.3, ctrlH * 0.34, 0.036, 0, ctrlY, d * 0.492, p.metalChrome, 16, [Math.PI / 2, 0, 0])
     // Right dark LED display panel + glowing green indicator
-    addBox(g, w * 0.28, ctrlH * 0.62, 0.016, w * 0.31, ctrlY, d * 0.468, p.plasticDark)
-    addBox(g, w * 0.12, ctrlH * 0.24, 0.012, w * 0.31, ctrlY, d * 0.478, p.emissiveGreen)
+    addBox(g, w * 0.28, ctrlH * 0.62, 0.016, w * 0.31, ctrlY, d * 0.482, p.plasticDark)
+    addBox(g, w * 0.12, ctrlH * 0.24, 0.012, w * 0.31, ctrlY, d * 0.494, p.emissiveGreen)
 
-    // Iconic front circular porthole door (chrome bezel, dark boot, inner steel drum & glass dome)
+    // Iconic front circular porthole door (cleanly stepped proud layers: bezel -> dark boot -> drum -> glass)
     const drumY = footH + bodyH * 0.44
     const doorR = Math.min(w * 0.34, bodyH * 0.32)
-    addCyl(g, doorR, doorR * 1.04, 0.05, 0, drumY, d * 0.468, p.metalChrome, 26, [Math.PI / 2, 0, 0])
-    addTorus(g, doorR * 0.92, 0.022, 0, drumY, d * 0.486, p.metalDark)
-    addCyl(g, doorR * 0.76, doorR * 0.76, 0.024, 0, drumY, d * 0.476, p.metalBrushed, 22, [Math.PI / 2, 0, 0])
-    addSphere(g, doorR * 0.74, 0, drumY, d * 0.485, p.glass, [1, 1, 0.26], 18)
+    addCyl(g, doorR, doorR * 1.04, 0.045, 0, drumY, d * 0.478, p.metalChrome, 26, [Math.PI / 2, 0, 0])
+    addCyl(g, doorR * 0.78, doorR * 0.78, 0.024, 0, drumY, d * 0.494, p.metalDark, 22, [Math.PI / 2, 0, 0])
+    addTorus(g, doorR * 0.9, 0.022, 0, drumY, d * 0.506, p.metalDark)
+    addSphere(g, doorR * 0.75, 0, drumY, d * 0.505, p.glass, [1, 1, 0.26], 18)
     // Side door latch handle
-    addBox(g, 0.028, 0.09, 0.028, doorR * 0.86, drumY, d * 0.495, p.plasticDark)
+    addBox(g, 0.028, 0.09, 0.028, doorR * 0.88, drumY, d * 0.514, p.plasticDark)
     // Lower right filter service flap
-    addBox(g, 0.1, 0.075, 0.012, w * 0.34, footH + 0.06, d * 0.458, p.ceramicMatte)
+    addBox(g, 0.1, 0.075, 0.014, w * 0.34, footH + 0.06, d * 0.464, p.ceramicMatte)
     return g
   },
 }
