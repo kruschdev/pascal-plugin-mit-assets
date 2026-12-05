@@ -66,7 +66,7 @@ export default function MitAssetsInspectorCard({ node }: { node?: AnyNode }) {
   } as const
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 12 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '6px 10px 10px', fontSize: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <strong>Clean-Room MIT Asset</strong>
         <span

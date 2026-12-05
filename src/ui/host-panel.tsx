@@ -1,7 +1,7 @@
 'use client'
 
 import { type AnyNode, runAsSingleSceneHistoryStep } from '@pascal-app/core'
-import { useScene } from '@pascal-app/editor'
+import { openEditorView, useScene, useViewer } from '@pascal-app/editor'
 import { useMemo, useState } from 'react'
 import { auditSceneMitProvenance, searchMitItems } from '../audit'
 import {
@@ -11,6 +11,7 @@ import {
   type MitItemCategory,
 } from '../manifest'
 import { MitAssetsItemNode } from '../nodes/mit-item'
+import { MIT_ASSETS_SCHEDULE_VIEW_ID } from '../render'
 
 const CATEGORIES: readonly (MitItemCategory | 'all')[] = [
   'all',
@@ -25,6 +26,7 @@ const CATEGORIES: readonly (MitItemCategory | 'all')[] = [
 export default function MitAssetsHostPanel() {
   const nodes = useScene((s) => s.nodes)
   const createNodes = useScene((s) => s.createNodes)
+  const activeLevelId = useViewer((s) => s.selection.levelId)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<MitItemCategory | 'all'>('all')
   const [tab, setTab] = useState<'items' | 'materials' | 'sfx'>('items')
@@ -54,11 +56,14 @@ export default function MitAssetsHostPanel() {
   }, [query])
 
   const targetLevelId = useMemo(() => {
+    if (activeLevelId && Object.hasOwn(nodes, activeLevelId)) {
+      return activeLevelId as AnyNode['id']
+    }
     const entry = Object.entries(nodes).find(
       ([, n]) => n && typeof n === 'object' && (n as { type?: string }).type === 'level',
     )
     return entry ? (entry[0] as AnyNode['id']) : null
-  }, [nodes])
+  }, [activeLevelId, nodes])
 
   const placeItem = (slug: string) => {
     const spec = MIT_ITEM_SPECS.find((s) => s.slug === slug)
@@ -66,6 +71,32 @@ export default function MitAssetsHostPanel() {
     const levelId = targetLevelId
     let idx = 1
     while (Object.hasOwn(nodes, `mititm_${idx}`)) idx += 1
+
+    const widthM = Math.min(20, Math.max(0.04, spec.dimensions[0]))
+    const heightM = Math.min(20, Math.max(0.01, spec.dimensions[1]))
+    const depthM = Math.min(20, Math.max(0.02, spec.dimensions[2]))
+
+    const existingMitNodes = (Object.values(nodes) as unknown[]).filter(
+      (n): n is { type: string; parentId?: unknown; position?: number[]; widthM?: number } =>
+        Boolean(
+          n &&
+            typeof n === 'object' &&
+            (n as { type?: string }).type === 'mit-assets:item' &&
+            (n as { parentId?: unknown }).parentId === levelId,
+        ),
+    )
+
+    let placeX = 0
+    if (existingMitNodes.length > 0) {
+      let maxRightEdge = -Infinity
+      for (const existing of existingMitNodes) {
+        const ex = Array.isArray(existing.position) && typeof existing.position[0] === 'number' ? existing.position[0] : 0
+        const ew = typeof existing.widthM === 'number' && Number.isFinite(existing.widthM) ? existing.widthM : 1
+        maxRightEdge = Math.max(maxRightEdge, ex + ew / 2)
+      }
+      placeX = Math.round((maxRightEdge + widthM / 2 + 0.65) * 100) / 100
+    }
+
     const newNode = MitAssetsItemNode.parse({
       object: 'node',
       id: `mititm_${idx}`,
@@ -76,11 +107,11 @@ export default function MitAssetsHostPanel() {
       metadata: {},
       slug: spec.slug,
       category: spec.category,
-      position: [0, 0, 0],
+      position: [placeX, 0, 0],
       rotation: 0,
-      widthM: Math.min(20, Math.max(0.04, spec.dimensions[0])),
-      heightM: Math.min(20, Math.max(0.01, spec.dimensions[1])),
-      depthM: Math.min(20, Math.max(0.02, spec.dimensions[2])),
+      widthM,
+      heightM,
+      depthM,
       accentColor: '#5c7285',
       quantity: 1,
       license: 'MIT',
@@ -89,25 +120,31 @@ export default function MitAssetsHostPanel() {
     runAsSingleSceneHistoryStep(useScene, () => {
       createNodes([{ node: newNode, parentId: levelId }])
     })
+    useViewer.getState().setSelection({ selectedIds: [newNode.id] })
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 10, fontSize: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 10, fontSize: 12, height: '100%', minHeight: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
         <strong>MIT Assets Pack (#1327)</strong>
-        <span
+        <button
+          type="button"
+          onClick={() => openEditorView(MIT_ASSETS_SCHEDULE_VIEW_ID, { beside: true })}
           style={{
             fontSize: 10,
             padding: '2px 6px',
             borderRadius: 4,
+            border: 'none',
             background: audit.commercialReady ? '#166534' : '#92400e',
             color: '#fff',
+            cursor: 'pointer',
           }}
+          title="Open MIT Provenance Audit & Priced SKU BOM View"
         >
           {audit.commercialReady
-            ? '100% MIT Ready'
-            : `${audit.replaceableCount + audit.unmappedCount} Non-MIT`}
-        </span>
+            ? '100% MIT · BOM'
+            : `${audit.replaceableCount + audit.unmappedCount} Non-MIT · Audit`}
+        </button>
       </div>
 
       <div style={{ display: 'flex', gap: 4 }}>
@@ -173,7 +210,7 @@ export default function MitAssetsHostPanel() {
             ))}
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 420, overflowY: 'auto' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minHeight: 0, overflowY: 'auto' }}>
             {filteredItems.length === 0 ? (
               <div style={{ padding: 12, textAlign: 'center', opacity: 0.7 }}>
                 No matching MIT items.
@@ -223,7 +260,7 @@ export default function MitAssetsHostPanel() {
       )}
 
       {tab === 'materials' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 440, overflowY: 'auto' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minHeight: 0, overflowY: 'auto' }}>
           {filteredMaterials.length === 0 ? (
             <div style={{ padding: 12, textAlign: 'center', opacity: 0.7 }}>
               No matching MIT materials.
@@ -264,7 +301,7 @@ export default function MitAssetsHostPanel() {
       )}
 
       {tab === 'sfx' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 440, overflowY: 'auto' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minHeight: 0, overflowY: 'auto' }}>
           {filteredSfx.length === 0 ? (
             <div style={{ padding: 12, textAlign: 'center', opacity: 0.7 }}>
               No matching MIT SFX cues.

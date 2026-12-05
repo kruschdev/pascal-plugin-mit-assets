@@ -29,6 +29,7 @@ export const mitAssetsInspectorExtensions: InspectorExtension[] = [
     icon: { kind: 'iconify', name: 'lucide:shield-check' },
     title: 'MIT Asset & Real-SKU Pricing',
     component: () => import('./ui/inspector-card'),
+    primaryWhen: () => true,
   },
 ]
 
@@ -45,6 +46,7 @@ export const mitAssetsPlugin: Plugin = {
 export const mitAssetsHostPanel: EditorHostPanel = {
   id: `${MIT_ASSETS_PLUGIN_ID}:panel`,
   pluginId: MIT_ASSETS_PLUGIN_ID,
+  kinds: ['mit-assets:item'],
   label: 'MIT Assets (#1327)',
   summary:
     '155 clean-room MIT 3D items, 68 procedural PBR material packs, 38 DSP SFX cues & sunset HDRI with real-world SKU pricing.',

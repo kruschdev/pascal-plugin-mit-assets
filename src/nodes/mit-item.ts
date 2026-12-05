@@ -9,6 +9,7 @@ import {
   type GeometryContext,
   type NodeDefinition,
   type NodePort,
+  type ParametricDescriptor,
   nodeType,
   objectId,
 } from '@pascal-app/core'
@@ -90,6 +91,30 @@ export function buildMitAssetsItemFloorplan(
   }
 }
 
+export const mitAssetsItemParametrics: ParametricDescriptor<MitAssetsItemNode> = {
+  groups: [
+    {
+      label: 'Dimensions',
+      fields: [
+        { key: 'widthM', kind: 'number', label: 'Width', unit: 'm', min: 0.04, max: 20, step: 0.05 },
+        { key: 'heightM', kind: 'number', label: 'Height', unit: 'm', min: 0.01, max: 20, step: 0.05 },
+        { key: 'depthM', kind: 'number', label: 'Depth', unit: 'm', min: 0.02, max: 20, step: 0.05 },
+      ],
+    },
+    {
+      label: 'Appearance & BOM',
+      fields: [
+        { key: 'accentColor', kind: 'color', label: 'Accent Finish' },
+        { key: 'quantity', kind: 'number', label: 'Quantity', min: 1, max: 500, step: 1 },
+      ],
+    },
+    {
+      label: 'Position',
+      fields: [{ key: 'position', kind: 'vec3', label: 'Position' }],
+    },
+  ],
+}
+
 export const mitAssetsItemRenderDefinition: NodeDefinition<typeof MitAssetsItemNode> = {
   kind: 'mit-assets:item',
   schemaVersion: 1,
@@ -123,7 +148,7 @@ export const mitAssetsItemRenderDefinition: NodeDefinition<typeof MitAssetsItemN
   geometry: buildMitAssetsItemGeometry,
   geometryKey: (n) => JSON.stringify([n.slug, n.widthM, n.heightM, n.depthM, n.accentColor]),
   floorplan: buildMitAssetsItemFloorplan,
-  ports: getMitAssetsItemPorts,
+  parametrics: mitAssetsItemParametrics,
   presentation: {
     label: 'Clean-Room MIT 3D Item',
     description:
