@@ -207,7 +207,8 @@ export function auditSceneMitProvenance(
         Boolean(normalizedBase) &&
         Boolean(matched) &&
         cleanSrc.toLowerCase() === resolveMitItemUrl(matched!.slug, normalizedBase).toLowerCase()
-      const isProceduralMitUrl = cleanSrc.toLowerCase().startsWith('procedural://mit-assets/')
+      const procItemMatch = cleanSrc.match(/^procedural:\/\/mit-assets\/([^/]+)$/i)
+      const isProceduralMitUrl = Boolean(procItemMatch && getMitItemSpec(procItemMatch[1]!))
 
       if (isCleanMitUrl || isProceduralMitUrl) {
         mitCleanCount += 1
@@ -281,9 +282,11 @@ export function auditSceneMitProvenance(
 
         const pack = extractMaterialPackFromUrl(cleanMapUrl)
         if (pack && MATERIAL_PACK_SET.has(pack)) {
+          const isProceduralMitMat = cleanMapUrl.toLowerCase().startsWith('procedural://mit-assets/material/')
           if (
-            normalizedBase &&
-            cleanMapUrl.toLowerCase().startsWith(`${normalizedBase.toLowerCase()}/material/`)
+            isProceduralMitMat ||
+            (normalizedBase &&
+              cleanMapUrl.toLowerCase().startsWith(`${normalizedBase.toLowerCase()}/material/`))
           ) {
             mitCleanCount += 1
           } else {
@@ -308,6 +311,16 @@ export function auditSceneMitProvenance(
               message: `Material pack "${pack}" has a 1:1 clean-room MIT procedural replacement.`,
             })
           }
+        } else {
+          unmappedCount += 1
+          findings.push({
+            nodeId,
+            nodeType,
+            severity: 'warning',
+            code: 'UNMAPPED_CUSTOM_URL',
+            currentUrl: rawMapUrl,
+            message: `Unattributed or external material texture URL has no mapped MIT replacement: ${rawMapUrl}`,
+          })
         }
       }
     }

@@ -23,7 +23,9 @@ if (cmd === 'build') {
   const hasPositionalOut = Boolean(rest[0] && !rest[0].startsWith('-'))
   const spawnArgs = hasPositionalOut
     ? ['--out', path.resolve(rest[0]!), ...rest.slice(1)]
-    : rest
+    : rest.includes('--out')
+      ? rest
+      : ['--out', path.resolve('out/public'), ...rest]
   const baseDir = fileURLToPath(new URL('..', import.meta.url))
   const compiledScript = path.join(baseDir, 'scripts', 'build-assets.js')
   const sourceScript = path.join(baseDir, 'scripts', 'build-assets.ts')

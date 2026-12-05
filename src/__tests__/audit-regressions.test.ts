@@ -294,27 +294,90 @@ describe('Phase 1-3 /audit-fix Regressions', () => {
     expect(bom.unpricedNodeIds).toContain('unmapped_1')
     expect(bom.unpricedNodeIds).toContain('material:unknown/pack')
 
+    const baseNodes = { level_1: { id: 'level_1', type: 'level' } }
     for (const spec of MIT_ITEM_SPECS) {
-      const parsed = MitAssetsItemNode.parse({
-        object: 'node',
-        id: 'mititm_1',
-        type: 'mit-assets:item',
-        name: spec.name,
-        parentId: 'level_1',
-        visible: true,
-        metadata: {},
-        slug: spec.slug,
-        category: spec.category,
-        position: [0, 0, 0],
-        rotation: 0,
-        widthM: Math.min(20, Math.max(0.04, spec.dimensions[0])),
-        heightM: Math.min(20, Math.max(0.01, spec.dimensions[1])),
-        depthM: Math.min(20, Math.max(0.02, spec.dimensions[2])),
-        accentColor: '#5c7285',
-        quantity: 1,
-        license: 'MIT',
-      })
+      const placed = mitAssetsAgentOperations.mit_place_item!(
+        baseNodes as never,
+        { slug: spec.slug } as never,
+        {} as never,
+      )
+      const parsed = MitAssetsItemNode.parse(placed.changes?.create?.[0]?.node)
       expect(parsed.slug).toBe(spec.slug)
     }
+  })
+
+  it('Round 3: accepts procedural://mit-assets/material/* as clean, flags unmapped third-party textures & invalid procedural slugs, and prices procedural://mit-assets/<slug> in BOM', () => {
+    const cleanProc = auditSceneMitProvenance({
+      mat_ok: {
+        id: 'mat_ok',
+        type: 'material',
+        maps: {
+          normalMap:
+            'procedural://mit-assets/material/wood/wood_parquet_14/wood_parquet_14_normal_512.ktx2',
+        },
+      },
+      item_ok: {
+        id: 'item_ok',
+        type: 'item',
+        asset: { src: 'procedural://mit-assets/sofa' },
+      },
+    })
+    expect(cleanProc.commercialReady).toBe(true)
+    expect(cleanProc.mitCleanCount).toBe(2)
+
+    const badTexAndSlug = auditSceneMitProvenance({
+      mat_bad: {
+        id: 'mat_bad',
+        type: 'material',
+        maps: { albedoMap: 'https://proprietary.example.com/unlicensed-marble.ktx2' },
+      },
+      item_bad: {
+        id: 'item_bad',
+        type: 'item',
+        asset: { src: 'procedural://mit-assets/nonexistent-slug' },
+      },
+    })
+    expect(badTexAndSlug.commercialReady).toBe(false)
+    expect(badTexAndSlug.unmappedCount).toBe(2)
+
+    const bom = buildMitAssetsBom({
+      proc_sofa: { id: 'proc_sofa', type: 'item', asset: { src: 'procedural://mit-assets/sofa' } },
+      bad_mit: { id: 'bad_mit', type: 'mit-assets:item' },
+      guide_img: { id: 'guide_img', type: 'guide', src: '/underlays/floor1.png' },
+    })
+    expect(bom.lines.find((l) => l.slug === 'sofa')?.quantity).toBe(1)
+    expect(bom.unpricedNodeIds).toContain('bad_mit')
+    expect(bom.unpricedNodeIds).not.toContain('guide_img')
+  })
+
+  it('Round 3: topologically orders replaced parent before replaced child and normalizes empty parentId to null', () => {
+    const nodes = {
+      // Child intentionally listed BEFORE parent
+      lamp_1: {
+        id: 'lamp_1',
+        type: 'item',
+        parentId: 'table_1',
+        asset: { src: '/items/table-lamp/model.glb' },
+      },
+      table_1: {
+        id: 'table_1',
+        type: 'item',
+        parentId: '',
+        asset: { src: '/items/dining-table/model.glb' },
+      },
+    }
+    const rep = mitAssetsAgentOperations.mit_replace_scene_items!(
+      nodes as never,
+      { dryRun: false } as never,
+      {} as never,
+    )
+    const created = rep.changes?.create ?? []
+    expect(created.length).toBe(2)
+    const first = created[0]!.node as unknown as { id: string; slug: string; parentId: string | null }
+    const second = created[1]!.node as unknown as { id: string; slug: string; parentId: string | null }
+    expect(first.slug).toBe('dining-table')
+    expect(first.parentId).toBeNull()
+    expect(second.slug).toBe('table-lamp')
+    expect(second.parentId).toBe(first.id)
   })
 })

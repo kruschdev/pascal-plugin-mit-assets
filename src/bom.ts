@@ -99,6 +99,7 @@ export interface MitPascalBomFragment {
 
 const SUPABASE_SLUG_RE = /supabase\.co\/storage\/v1\/object\/public\/items\/system\/([^/]+)\//i
 const LOCAL_SLUG_RE = /(?:^|\/)items\/([^/]+)\/model\.glb$/i
+const PROCEDURAL_SLUG_RE = /^procedural:\/\/mit-assets\/([^/]+)$/i
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100
@@ -115,15 +116,21 @@ function resolveNodeSlug(
   node: Record<string, unknown>,
   includeMappedPascalItems: boolean,
 ): { slug: string | null; hasUnmappedSrc: boolean } {
-  if (node.type === 'mit-assets:item' && typeof node.slug === 'string') {
-    return { slug: node.slug, hasUnmappedSrc: false }
+  if (node.type === 'mit-assets:item') {
+    const slug = typeof node.slug === 'string' && node.slug.trim() ? node.slug.trim() : null
+    return { slug, hasUnmappedSrc: slug === null }
   }
   if (!includeMappedPascalItems) return { slug: null, hasUnmappedSrc: false }
   const asset = node.asset && typeof node.asset === 'object' ? (node.asset as Record<string, unknown>) : null
+  if (node.type !== 'item' && !asset) return { slug: null, hasUnmappedSrc: false }
   const src = typeof asset?.src === 'string' ? asset.src : typeof node.src === 'string' ? node.src : null
   if (!src || !src.trim()) return { slug: null, hasUnmappedSrc: false }
   const cleanSrc = src.split(/[?#]/, 1)[0] ?? src
-  const slug = cleanSrc.match(SUPABASE_SLUG_RE)?.[1] ?? cleanSrc.match(LOCAL_SLUG_RE)?.[1] ?? null
+  const slug =
+    cleanSrc.match(PROCEDURAL_SLUG_RE)?.[1] ??
+    cleanSrc.match(SUPABASE_SLUG_RE)?.[1] ??
+    cleanSrc.match(LOCAL_SLUG_RE)?.[1] ??
+    null
   return { slug, hasUnmappedSrc: slug === null }
 }
 

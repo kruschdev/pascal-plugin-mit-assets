@@ -220,7 +220,10 @@ export const mitAssetsAgentOperations: AgentOperations = {
       const existing = nodeMap[finding.nodeId] as Record<string, unknown> | undefined
       const spec = finding.matchedSlug ? getMitItemSpec(finding.matchedSlug) : undefined
       if (!existing || !spec) continue
-      const parentId = typeof existing.parentId === 'string' ? existing.parentId : null
+      const parentId =
+        typeof existing.parentId === 'string' && existing.parentId.length > 0
+          ? existing.parentId
+          : null
 
       const pos =
         Array.isArray(existing.position) && existing.position.length === 3
@@ -303,6 +306,24 @@ export const mitAssetsAgentOperations: AgentOperations = {
         entry.parentId = remapped
       }
     }
+    // Topologically order `create` so any newly created parent precedes its newly created children
+    const createdById = new Map(create.map((e) => [String((e.node as { id: string }).id), e]))
+    const orderedCreate: Array<{ node: AnyNode; parentId?: string }> = []
+    const visited = new Set<string>()
+    const visiting = new Set<string>()
+    const visit = (id: string) => {
+      if (visited.has(id) || visiting.has(id)) return
+      const entry = createdById.get(id)
+      if (!entry) return
+      visiting.add(id)
+      const pId = (entry.node as unknown as { parentId: string | null }).parentId
+      if (pId && createdById.has(pId)) visit(pId)
+      visiting.delete(id)
+      visited.add(id)
+      orderedCreate.push(entry)
+    }
+    for (const id of createdById.keys()) visit(id)
+
     for (const [childId, rawChild] of Object.entries(nodeMap)) {
       if (oldToNewId.has(childId) || !rawChild || typeof rawChild !== 'object') continue
       const pId = (rawChild as { parentId?: unknown }).parentId
@@ -316,7 +337,7 @@ export const mitAssetsAgentOperations: AgentOperations = {
 
     return {
       ...(converted.length > 0
-        ? { changes: { create, ...(update.length > 0 ? { update } : {}), delete: del } }
+        ? { changes: { create: orderedCreate, ...(update.length > 0 ? { update } : {}), delete: del } }
         : {}),
       result: {
         dryRun: false,

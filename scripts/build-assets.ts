@@ -65,6 +65,8 @@ for (let i = 0; i < args.length; i++) {
     }
     only = val
     i += 1
+  } else {
+    throw new Error(`Unknown CLI argument "${a}". Supported flags: --out <dir>, --mat-size <64..4096>, --only <items|materials|sfx|hdri>`)
   }
 }
 

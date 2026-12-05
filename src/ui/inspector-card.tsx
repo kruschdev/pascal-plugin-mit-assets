@@ -33,15 +33,23 @@ export default function MitAssetsInspectorCard({ node }: { node?: AnyNode }) {
 
   useEffect(() => {
     setDraftW(String(widthM))
-  }, [nodeId, widthM])
-
-  useEffect(() => {
     setDraftH(String(heightM))
-  }, [nodeId, heightM])
+    setDraftD(String(depthM))
+    // Reset drafts unconditionally only when switching selected node
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodeId])
 
   useEffect(() => {
-    setDraftD(String(depthM))
-  }, [nodeId, depthM])
+    setDraftW((prev) => (prev.trim() !== '' && Number(prev) === widthM ? prev : String(widthM)))
+  }, [widthM])
+
+  useEffect(() => {
+    setDraftH((prev) => (prev.trim() !== '' && Number(prev) === heightM ? prev : String(heightM)))
+  }, [heightM])
+
+  useEffect(() => {
+    setDraftD((prev) => (prev.trim() !== '' && Number(prev) === depthM ? prev : String(depthM)))
+  }, [depthM])
 
   if (!isMitItem || !raw) return null
 
