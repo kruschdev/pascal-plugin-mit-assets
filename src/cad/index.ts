@@ -112,37 +112,395 @@ function escapeXml(text: string): string {
 }
 
 /**
- * Generate a crisp architectural 2D top-down plan SVG (`128x128`) for any item slug.
+ * Generate a crisp architectural 2D top-down CAD drafting SVG (`128x128`) for any item slug.
+ * Uses standard architectural plan conventions (door swing arcs, stair treads + UP arrow,
+ * sanitary fixture bowls/drains, stove burners, cushion/pillow lines, canopy ribs, etc.).
  */
 export function renderFloorPlanSvg(slug: string, widthM: number, depthM: number): string {
   const safeW = clampDim(widthM, 0.8, 0.05, 30)
   const safeD = clampDim(depthM, 0.8, 0.05, 30)
+  const s = slug.toLowerCase()
   const pad = 14
   const maxSpan = 128 - pad * 2
   const scale = Math.min(maxSpan / safeW, maxSpan / safeD)
-  const rw = Math.max(10, safeW * scale)
-  const rd = Math.max(10, safeD * scale)
+  const rw = Math.max(12, safeW * scale)
+  const rd = Math.max(12, safeD * scale)
   const x = (128 - rw) / 2
   const y = (128 - rd) / 2
+  const f = (n: number) => n.toFixed(1)
 
-  const isRound =
-    /round|circular|stool|ball|cactus|plant|tree|palm|bush|umbrella|hydrant|sprinkler|smoke-detector|recessed-light|toilet-brush|bean-bag/i.test(
-      slug,
+  const parts: string[] = []
+  const strokeMain = '#1e293b'
+  const strokeDetail = '#475569'
+  const fillBase = '#f1f5f9'
+  const fillAccent = '#e2e8f0'
+  let drawFrontTick = true
+
+  // 1. Doors (wall jambs + 90-degree open leaf + quarter-circle architectural swing arc)
+  if (/^door($|-)|glass-door|doorway-front/.test(s)) {
+    drawFrontTick = false
+    const leaf = 76
+    const x0 = 26
+    const y0 = 98
+    parts.push(
+      `<line x1="14" y1="${y0}" x2="${x0}" y2="${y0}" stroke="${strokeMain}" stroke-width="4" stroke-linecap="round"/>`,
+      `<line x1="${x0 + leaf}" y1="${y0}" x2="114" y2="${y0}" stroke="${strokeMain}" stroke-width="4" stroke-linecap="round"/>`,
+      `<path d="M ${x0 + leaf} ${y0} A ${leaf} ${leaf} 0 0 0 ${x0} ${y0 - leaf}" fill="none" stroke="${strokeDetail}" stroke-width="1.6" stroke-dasharray="4 3"/>`,
+      `<rect x="${x0}" y="${y0 - leaf}" width="6" height="${leaf}" rx="1.5" fill="${fillAccent}" stroke="${strokeMain}" stroke-width="2"/>`,
     )
+  }
+  // 2. Windows (including window-round — flat architectural wall cut with jambs & center glazing line)
+  else if (/^window/.test(s)) {
+    drawFrontTick = false
+    const wh = 18
+    const wy = 64 - wh / 2
+    parts.push(
+      `<rect x="16" y="${wy}" width="96" height="${wh}" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<line x1="16" y1="64" x2="112" y2="64" stroke="${strokeMain}" stroke-width="1.8"/>`,
+      `<line x1="22" y1="${wy}" x2="22" y2="${wy + wh}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<line x1="106" y1="${wy}" x2="106" y2="${wy + wh}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<line x1="64" y1="${wy + 2}" x2="64" y2="${wy + wh - 2}" stroke="${strokeDetail}" stroke-width="1.6"/>`,
+    )
+  }
+  // 3. Stairs (parallel treads, diagonal architectural break line & UP arrow)
+  else if (s === 'stairs') {
+    drawFrontTick = false
+    const sw = Math.max(36, rw)
+    const sx = (128 - sw) / 2
+    parts.push(`<rect x="${f(sx)}" y="${f(y)}" width="${f(sw)}" height="${f(rd)}" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`)
+    const treads = 11
+    for (let i = 1; i < treads; i++) {
+      const ty = y + (rd * i) / treads
+      parts.push(`<line x1="${f(sx)}" y1="${f(ty)}" x2="${f(sx + sw)}" y2="${f(ty)}" stroke="${strokeDetail}" stroke-width="1.3"/>`)
+    }
+    // Center UP arrow pointing from bottom (+Z) to top (-Z)
+    parts.push(
+      `<line x1="64" y1="${f(y + rd - 10)}" x2="64" y2="${f(y + 12)}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<polyline points="57,${f(y + 20)} 64,${f(y + 11)} 71,${f(y + 20)}" fill="none" stroke="${strokeMain}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+      `<line x1="${f(sx - 4)}" y1="${f(y + rd * 0.54)}" x2="${f(sx + sw + 4)}" y2="${f(y + rd * 0.46)}" stroke="${strokeMain}" stroke-width="2"/>`,
+    )
+  }
+  // 4. Bathtub / Tub (outer rim + recessed oval soaking basin + drain + faucet)
+  else if (s === 'bathtub' || s === 'tub') {
+    drawFrontTick = false
+    parts.push(
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="${s === 'bathtub' ? 14 : 4}" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.4"/>`,
+      `<rect x="${f(x + 7)}" y="${f(y + 7)}" width="${f(rw - 14)}" height="${f(rd - 14)}" rx="${Math.min(18, (rd - 14) / 2).toFixed(1)}" fill="#ffffff" stroke="${strokeDetail}" stroke-width="1.6"/>`,
+      `<circle cx="${f(x + rw * 0.72)}" cy="64" r="3.5" fill="none" stroke="${strokeMain}" stroke-width="1.8"/>`,
+      `<line x1="${f(x + rw - 2)}" y1="64" x2="${f(x + rw - 14)}" y2="64" stroke="${strokeMain}" stroke-width="2.4" stroke-linecap="round"/>`,
+    )
+  }
+  // 5. Toilet (rear cistern tank + oval bowl + inner seat)
+  else if (s === 'toilet') {
+    drawFrontTick = false
+    const tankH = rd * 0.28
+    const bowlCy = y + tankH + (rd - tankH) * 0.52
+    const bowlRy = (rd - tankH) * 0.48
+    parts.push(
+      `<rect x="${f(x + 2)}" y="${f(y)}" width="${f(rw - 4)}" height="${f(tankH)}" rx="4" fill="${fillAccent}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<ellipse cx="64" cy="${f(bowlCy)}" rx="${f(rw * 0.44)}" ry="${f(bowlRy)}" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<ellipse cx="64" cy="${f(bowlCy + 2)}" rx="${f(rw * 0.3)}" ry="${f(bowlRy * 0.68)}" fill="#ffffff" stroke="${strokeDetail}" stroke-width="1.4"/>`,
+    )
+  }
+  // 6. Urinal (wall backplate + D-basin + drain)
+  else if (s === 'urinal') {
+    drawFrontTick = false
+    parts.push(
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd * 0.22)}" rx="2" fill="${fillAccent}" stroke="${strokeMain}" stroke-width="2"/>`,
+      `<path d="M ${f(x + 4)} ${f(y + rd * 0.22)} L ${f(x + 4)} ${f(y + rd * 0.58)} A ${f(rw * 0.46)} ${f(rd * 0.42)} 0 0 0 ${f(x + rw - 4)} ${f(y + rd * 0.58)} L ${f(x + rw - 4)} ${f(y + rd * 0.22)} Z" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<circle cx="64" cy="${f(y + rd * 0.56)}" r="3.5" fill="none" stroke="${strokeDetail}" stroke-width="1.6"/>`,
+    )
+  }
+  // 7. Showers (pentagon neo-angle vs square stall + diagonal X-drain lines)
+  else if (/^shower($|-angle|-square)/.test(s)) {
+    drawFrontTick = false
+    if (s === 'shower-angle') {
+      const c = rw * 0.38
+      const pts = `${f(x)},${f(y)} ${f(x + rw)},${f(y)} ${f(x + rw)},${f(y + rd - c)} ${f(x + rw - c)},${f(y + rd)} ${f(x)},${f(y + rd)}`
+      parts.push(
+        `<polygon points="${pts}" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.4"/>`,
+        `<line x1="${f(x + 4)}" y1="${f(y + 4)}" x2="${f(x + rw - c * 0.55)}" y2="${f(y + rd - c * 0.55)}" stroke="${strokeDetail}" stroke-width="1.3"/>`,
+        `<line x1="${f(x + rw - 4)}" y1="${f(y + 4)}" x2="${f(x + 4)}" y2="${f(y + rd - 4)}" stroke="${strokeDetail}" stroke-width="1.3"/>`,
+        `<circle cx="${f(x + rw * 0.44)}" cy="${f(y + rd * 0.44)}" r="4.5" fill="#ffffff" stroke="${strokeMain}" stroke-width="1.8"/>`,
+      )
+    } else {
+      parts.push(
+        `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="3" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.4"/>`,
+        `<line x1="${f(x + 4)}" y1="${f(y + 4)}" x2="${f(x + rw - 4)}" y2="${f(y + rd - 4)}" stroke="${strokeDetail}" stroke-width="1.3"/>`,
+        `<line x1="${f(x + rw - 4)}" y1="${f(y + 4)}" x2="${f(x + 4)}" y2="${f(y + rd - 4)}" stroke="${strokeDetail}" stroke-width="1.3"/>`,
+        `<circle cx="64" cy="64" r="4.5" fill="#ffffff" stroke="${strokeMain}" stroke-width="1.8"/>`,
+      )
+    }
+  }
+  // 8. Sinks & Kitchen Units (recessed basin + faucet + optional 4-burner cooktop)
+  else if (s === 'kitchen' || /sink/.test(s)) {
+    drawFrontTick = false
+    parts.push(`<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="3" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`)
+    if (s === 'kitchen') {
+      const bw = rw * 0.28
+      const bh = rd * 0.62
+      const bx = x + rw * 0.22
+      const by = y + rd * 0.22
+      parts.push(
+        `<rect x="${f(bx)}" y="${f(by)}" width="${f(bw)}" height="${f(bh)}" rx="3" fill="#ffffff" stroke="${strokeDetail}" stroke-width="1.6"/>`,
+        `<circle cx="${f(bx + bw / 2)}" cy="${f(by + bh / 2)}" r="2.2" fill="${strokeMain}"/>`,
+      )
+      // 4 cooktop burners on right
+      const cx0 = x + rw * 0.72
+      const cy0 = y + rd * 0.52
+      const rxOff = rw * 0.08
+      const ryOff = rd * 0.2
+      for (const [dx, dy, r] of [[-1, -1, 4.2], [1, -1, 3.4], [-1, 1, 3.4], [1, 1, 4.2]] as const) {
+        parts.push(`<circle cx="${f(cx0 + dx * rxOff)}" cy="${f(cy0 + dy * ryOff)}" r="${r}" fill="none" stroke="${strokeMain}" stroke-width="1.5"/>`)
+      }
+    } else if (s === 'bathroom-sink' && rw > rd * 1.8) {
+      // Double vanity basins
+      for (const fx of [0.28, 0.72]) {
+        const bx = x + rw * fx
+        parts.push(
+          `<ellipse cx="${f(bx)}" cy="${f(y + rd * 0.55)}" rx="${f(rw * 0.14)}" ry="${f(rd * 0.3)}" fill="#ffffff" stroke="${strokeDetail}" stroke-width="1.6"/>`,
+          `<circle cx="${f(bx)}" cy="${f(y + rd * 0.55)}" r="2" fill="${strokeMain}"/>`,
+          `<line x1="${f(bx)}" y1="${f(y + 3)}" x2="${f(bx)}" y2="${f(y + rd * 0.32)}" stroke="${strokeMain}" stroke-width="2"/>`,
+        )
+      }
+    } else {
+      parts.push(
+        `<rect x="${f(x + rw * 0.15)}" y="${f(y + rd * 0.22)}" width="${f(rw * 0.7)}" height="${f(rd * 0.62)}" rx="4" fill="#ffffff" stroke="${strokeDetail}" stroke-width="1.6"/>`,
+        `<circle cx="64" cy="${f(y + rd * 0.52)}" r="2.6" fill="${strokeMain}"/>`,
+        `<line x1="64" y1="${f(y + 3)}" x2="64" y2="${f(y + rd * 0.3)}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      )
+    }
+  }
+  // 9. Stove / Range (4 circular cooktop burner rings)
+  else if (s === 'stove') {
+    drawFrontTick = false
+    parts.push(`<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="3" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`)
+    parts.push(`<line x1="${f(x)}" y1="${f(y + rd * 0.14)}" x2="${f(x + rw)}" y2="${f(y + rd * 0.14)}" stroke="${strokeDetail}" stroke-width="1.4"/>`)
+    for (const [fx, fy, r] of [[0.3, 0.38, 12], [0.7, 0.38, 9.5], [0.3, 0.72, 9.5], [0.7, 0.72, 12]] as const) {
+      const br = Math.min(r, rw * 0.14, rd * 0.14)
+      parts.push(
+        `<circle cx="${f(x + rw * fx)}" cy="${f(y + rd * fy)}" r="${f(br)}" fill="#ffffff" stroke="${strokeMain}" stroke-width="1.8"/>`,
+        `<circle cx="${f(x + rw * fx)}" cy="${f(y + rd * fy)}" r="${f(br * 0.42)}" fill="none" stroke="${strokeDetail}" stroke-width="1.2"/>`,
+      )
+    }
+  }
+  // 10. Sofas, Couches & Armchairs (backrest + armrests + seat cushion dividers)
+  else if (/sofa|couch|livingroom-chair/.test(s)) {
+    drawFrontTick = false
+    const seats = s === 'livingroom-chair' ? 1 : s === 'sofa' || /leather-couch/.test(s) ? 3 : 2
+    const armW = Math.max(7, rw * (seats === 1 ? 0.16 : 0.1))
+    const backD = Math.max(8, rd * 0.24)
+    parts.push(
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="5" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(backD)}" rx="3" fill="${fillAccent}" stroke="${strokeMain}" stroke-width="1.8"/>`,
+      `<rect x="${f(x)}" y="${f(y + backD)}" width="${f(armW)}" height="${f(rd - backD)}" rx="2" fill="${fillAccent}" stroke="${strokeMain}" stroke-width="1.8"/>`,
+      `<rect x="${f(x + rw - armW)}" y="${f(y + backD)}" width="${f(armW)}" height="${f(rd - backD)}" rx="2" fill="${fillAccent}" stroke="${strokeMain}" stroke-width="1.8"/>`,
+    )
+    const innerW = rw - armW * 2
+    for (let i = 1; i < seats; i++) {
+      const cx = x + armW + (innerW * i) / seats
+      parts.push(`<line x1="${f(cx)}" y1="${f(y + backD)}" x2="${f(cx)}" y2="${f(y + rd)}" stroke="${strokeDetail}" stroke-width="1.5"/>`)
+    }
+  }
+  // 11. Lounge Chair + Ottoman (two distinct top-down contours)
+  else if (s === 'lounge-chair') {
+    drawFrontTick = false
+    const chairD = rd * 0.54
+    const ottD = rd * 0.28
+    parts.push(
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(chairD)}" rx="6" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<rect x="${f(x + 4)}" y="${f(y + 4)}" width="${f(rw - 8)}" height="${f(chairD * 0.28)}" rx="3" fill="${fillAccent}" stroke="${strokeDetail}" stroke-width="1.5"/>`,
+      `<rect x="${f(x + rw * 0.1)}" y="${f(y + rd - ottD)}" width="${f(rw * 0.8)}" height="${f(ottD)}" rx="5" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+    )
+  }
+  // 12. Beds (headboard + pillows + folded duvet fold line)
+  else if (/bed/.test(s) && s !== 'sunbed') {
+    drawFrontTick = false
+    const isDouble = s === 'double-bed' || rw > rd * 0.65
+    const hbH = Math.max(5, rd * 0.08)
+    parts.push(
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="4" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(hbH)}" rx="2" fill="${fillAccent}" stroke="${strokeMain}" stroke-width="1.8"/>`,
+    )
+    const pY = y + hbH + 5
+    const pH = Math.max(10, rd * 0.16)
+    if (isDouble) {
+      const pW = rw * 0.38
+      parts.push(
+        `<rect x="${f(x + rw * 0.08)}" y="${f(pY)}" width="${f(pW)}" height="${f(pH)}" rx="4" fill="#ffffff" stroke="${strokeDetail}" stroke-width="1.5"/>`,
+        `<rect x="${f(x + rw * 0.54)}" y="${f(pY)}" width="${f(pW)}" height="${f(pH)}" rx="4" fill="#ffffff" stroke="${strokeDetail}" stroke-width="1.5"/>`,
+      )
+    } else {
+      parts.push(`<rect x="${f(x + rw * 0.16)}" y="${f(pY)}" width="${f(rw * 0.68)}" height="${f(pH)}" rx="4" fill="#ffffff" stroke="${strokeDetail}" stroke-width="1.5"/>`)
+    }
+    const foldY = y + rd * 0.42
+    parts.push(
+      `<line x1="${f(x)}" y1="${f(foldY)}" x2="${f(x + rw)}" y2="${f(foldY)}" stroke="${strokeMain}" stroke-width="1.8"/>`,
+      `<line x1="${f(x)}" y1="${f(foldY + 8)}" x2="${f(x + rw)}" y2="${f(foldY + 8)}" stroke="${strokeDetail}" stroke-width="1.2"/>`,
+    )
+  }
+  // 13. Vehicles (aligned along their longer axis: hood, windshield, roof, rear window, 4 wheels)
+  else if (s === 'tesla' || /camaro/.test(s)) {
+    drawFrontTick = false
+    const horiz = rw > rd
+    parts.push(`<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="${horiz ? 12 : 12}" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`)
+    if (horiz) {
+      // Oriented along X (front at right +X)
+      parts.push(
+        `<rect x="${f(x + rw * 0.24)}" y="${f(y + rd * 0.14)}" width="${f(rw * 0.44)}" height="${f(rd * 0.72)}" rx="5" fill="${fillAccent}" stroke="${strokeDetail}" stroke-width="1.6"/>`,
+        `<line x1="${f(x + rw * 0.54)}" y1="${f(y + rd * 0.14)}" x2="${f(x + rw * 0.68)}" y2="${f(y + rd * 0.18)}" stroke="${strokeMain}" stroke-width="1.5"/>`,
+        `<line x1="${f(x + rw * 0.54)}" y1="${f(y + rd * 0.86)}" x2="${f(x + rw * 0.68)}" y2="${f(y + rd * 0.82)}" stroke="${strokeMain}" stroke-width="1.5"/>`,
+        `<line x1="${f(x + rw * 0.54)}" y1="${f(y + rd * 0.14)}" x2="${f(x + rw * 0.54)}" y2="${f(y + rd * 0.86)}" stroke="${strokeMain}" stroke-width="1.5"/>`,
+        `<line x1="${f(x + rw * 0.34)}" y1="${f(y + rd * 0.14)}" x2="${f(x + rw * 0.34)}" y2="${f(y + rd * 0.86)}" stroke="${strokeDetail}" stroke-width="1.4"/>`,
+      )
+    } else {
+      // Oriented along Z (front at bottom +Z)
+      parts.push(
+        `<rect x="${f(x + rw * 0.14)}" y="${f(y + rd * 0.24)}" width="${f(rw * 0.72)}" height="${f(rd * 0.46)}" rx="5" fill="${fillAccent}" stroke="${strokeDetail}" stroke-width="1.6"/>`,
+        `<line x1="${f(x + rw * 0.14)}" y1="${f(y + rd * 0.56)}" x2="${f(x + rw * 0.86)}" y2="${f(y + rd * 0.56)}" stroke="${strokeMain}" stroke-width="1.5"/>`,
+        `<line x1="${f(x + rw * 0.14)}" y1="${f(y + rd * 0.35)}" x2="${f(x + rw * 0.86)}" y2="${f(y + rd * 0.35)}" stroke="${strokeDetail}" stroke-width="1.4"/>`,
+      )
+    }
+  }
+  // 14. Patio Umbrella (octagonal canopy + 8 ribs + center pole)
+  else if (s === 'patio-umbrella') {
+    drawFrontTick = false
+    const R = 48
+    const pts: string[] = []
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8
+      const px = 64 + Math.cos(a) * R
+      const py = 64 + Math.sin(a) * R
+      pts.push(`${f(px)},${f(py)}`)
+      parts.push(`<line x1="64" y1="64" x2="${f(px)}" y2="${f(py)}" stroke="${strokeDetail}" stroke-width="1.2"/>`)
+    }
+    parts.unshift(`<polygon points="${pts.join(' ')}" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`)
+    parts.push(`<circle cx="64" cy="64" r="4" fill="${strokeMain}"/>`)
+  }
+  // 15. Botanicals (palm fronds, tree/fir-tree concentric organic foliage + trunk center)
+  else if (s === 'palm') {
+    drawFrontTick = false
+    const R = 48
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2
+      const px = 64 + Math.cos(a) * R
+      const py = 64 + Math.sin(a) * R
+      const mx = 64 + Math.cos(a + 0.18) * R * 0.58
+      const my = 64 + Math.sin(a + 0.18) * R * 0.58
+      const nx = 64 + Math.cos(a - 0.18) * R * 0.58
+      const ny = 64 + Math.sin(a - 0.18) * R * 0.58
+      parts.push(`<polygon points="64,64 ${f(mx)},${f(my)} ${f(px)},${f(py)} ${f(nx)},${f(ny)}" fill="${fillBase}" stroke="${strokeMain}" stroke-width="1.6"/>`)
+    }
+    parts.push(`<circle cx="64" cy="64" r="6" fill="${fillAccent}" stroke="${strokeMain}" stroke-width="2"/>`)
+  } else if (/^(tree|fir-tree|indoor-plant|small-indoor-plant|cactus)$/.test(s)) {
+    drawFrontTick = false
+    const R = 46
+    parts.push(
+      `<circle cx="64" cy="64" r="${R}" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<circle cx="64" cy="64" r="${(R * 0.64).toFixed(1)}" fill="none" stroke="${strokeDetail}" stroke-width="1.3" stroke-dasharray="5 3"/>`,
+      `<circle cx="64" cy="64" r="5" fill="${fillAccent}" stroke="${strokeMain}" stroke-width="2"/>`,
+    )
+  }
+  // 16. Pool Table (outer wood rail + inner felt + 6 pockets)
+  else if (s === 'pool-table') {
+    drawFrontTick = false
+    parts.push(
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="5" fill="${fillAccent}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<rect x="${f(x + 7)}" y="${f(y + 7)}" width="${f(rw - 14)}" height="${f(rd - 14)}" rx="2" fill="${fillBase}" stroke="${strokeDetail}" stroke-width="1.4"/>`,
+    )
+    for (const [px, py] of [
+      [x + 7, y + 7], [x + rw - 7, y + 7], [x + 7, y + rd - 7],
+      [x + rw - 7, y + rd - 7], [x + 7, 64], [x + rw - 7, 64],
+    ] as const) {
+      parts.push(`<circle cx="${f(px)}" cy="${f(py)}" r="3.4" fill="${strokeMain}"/>`)
+    }
+  }
+  // 17. Piano (cabinet + projecting front keyboard strip with key dividers)
+  else if (s === 'piano') {
+    drawFrontTick = false
+    parts.push(
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd * 0.62)}" rx="3" fill="${fillAccent}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<rect x="${f(x + 4)}" y="${f(y + rd * 0.62)}" width="${f(rw - 8)}" height="${f(rd * 0.38)}" rx="2" fill="#ffffff" stroke="${strokeMain}" stroke-width="2"/>`,
+    )
+    for (let i = 1; i < 10; i++) {
+      const kx = x + 4 + ((rw - 8) * i) / 10
+      parts.push(`<line x1="${f(kx)}" y1="${f(y + rd * 0.62)}" x2="${f(kx)}" y2="${f(y + rd)}" stroke="${strokeDetail}" stroke-width="1"/>`)
+    }
+  }
+  // 18. Circular Fixtures (ac-block fan, suspended-fireplace hearth, bean-bag, lamps, round mirrors/rugs)
+  else if (s === 'ac-block' || s === 'suspended-fireplace') {
+    drawFrontTick = false
+    if (s === 'ac-block') {
+      parts.push(`<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="5" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`)
+    }
+    const r = Math.min(rw, rd) * (s === 'suspended-fireplace' ? 0.46 : 0.36)
+    parts.push(
+      `<circle cx="64" cy="64" r="${f(r)}" fill="${s === 'suspended-fireplace' ? fillBase : '#ffffff'}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<circle cx="64" cy="64" r="${f(r * 0.42)}" fill="${fillAccent}" stroke="${strokeDetail}" stroke-width="1.5"/>`,
+      `<line x1="${f(64 - r)}" y1="64" x2="${f(64 + r)}" y2="64" stroke="${strokeDetail}" stroke-width="1.2"/>`,
+      `<line x1="64" y1="${f(64 - r)}" x2="64" y2="${f(64 + r)}" stroke="${strokeDetail}" stroke-width="1.2"/>`,
+    )
+  } else if (s === 'bean-bag') {
+    drawFrontTick = false
+    const r = Math.min(rw, rd) * 0.48
+    parts.push(
+      `<circle cx="64" cy="64" r="${f(r)}" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<path d="M ${f(64 - r * 0.56)} ${f(64 - r * 0.1)} Q 64 ${f(64 - r * 0.62)} ${f(64 + r * 0.56)} ${f(64 - r * 0.1)}" fill="none" stroke="${strokeDetail}" stroke-width="1.6"/>`,
+    )
+  } else if (/lamp|light|ceiling-fan/.test(s)) {
+    drawFrontTick = false
+    const r = Math.min(rw, rd, 44) * 0.46
+    parts.push(
+      `<circle cx="64" cy="64" r="${f(Math.max(16, r))}" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<line x1="${f(64 - Math.max(16, r))}" y1="64" x2="${f(64 + Math.max(16, r))}" y2="64" stroke="${strokeDetail}" stroke-width="1.3"/>`,
+      `<line x1="64" y1="${f(64 - Math.max(16, r))}" x2="64" y2="${f(64 + Math.max(16, r))}" stroke="${strokeDetail}" stroke-width="1.3"/>`,
+      `<circle cx="64" cy="64" r="4" fill="${strokeMain}"/>`,
+    )
+  } else if (/electric-panel|ev-wall-charger/.test(s)) {
+    drawFrontTick = false
+    parts.push(
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="3" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<line x1="${f(x)}" y1="${f(y)}" x2="${f(x + rw)}" y2="${f(y + rd)}" stroke="${strokeMain}" stroke-width="1.8"/>`,
+      `<polygon points="${f(x)},${f(y)} ${f(x + rw)},${f(y)} ${f(x + rw)},${f(y + rd)}" fill="${strokeMain}" fill-opacity="0.18"/>`,
+    )
+  } else if (/office-chair|herman-miller|dining-chair|stool/.test(s)) {
+    drawFrontTick = false
+    parts.push(
+      `<rect x="${f(x + rw * 0.08)}" y="${f(y + rd * 0.18)}" width="${f(rw * 0.84)}" height="${f(rd * 0.74)}" rx="8" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<rect x="${f(x + rw * 0.12)}" y="${f(y + rd * 0.06)}" width="${f(rw * 0.76)}" height="${f(rd * 0.18)}" rx="4" fill="${fillAccent}" stroke="${strokeMain}" stroke-width="2"/>`,
+    )
+  } else if (/fridge|freezer|washing-machine|dishwasher|microwave/.test(s)) {
+    drawFrontTick = false
+    parts.push(
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="3" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+      `<line x1="${f(x)}" y1="${f(y + rd - 10)}" x2="${f(x + rw)}" y2="${f(y + rd - 10)}" stroke="${strokeMain}" stroke-width="1.6"/>`,
+      `<line x1="${f(x + rw * 0.25)}" y1="${f(y + rd - 5)}" x2="${f(x + rw * 0.75)}" y2="${f(y + rd - 5)}" stroke="${strokeMain}" stroke-width="2.4" stroke-linecap="round"/>`,
+    )
+  } else {
+    // Clean architectural fallback with crisp inner inset border
+    const isRound = /round|circular|ball|hydrant|sprinkler|smoke-detector|toilet-brush/.test(s)
+    if (isRound) {
+      parts.push(
+        `<ellipse cx="64" cy="64" rx="${f(rw / 2)}" ry="${f(rd / 2)}" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+        `<ellipse cx="64" cy="64" rx="${f(rw * 0.34)}" ry="${f(rd * 0.34)}" fill="none" stroke="${strokeDetail}" stroke-width="1.2"/>`,
+      )
+    } else {
+      parts.push(
+        `<rect x="${f(x)}" y="${f(y)}" width="${f(rw)}" height="${f(rd)}" rx="4" fill="${fillBase}" stroke="${strokeMain}" stroke-width="2.2"/>`,
+        `<rect x="${f(x + 5)}" y="${f(y + 5)}" width="${f(Math.max(4, rw - 10))}" height="${f(Math.max(4, rd - 10))}" rx="2" fill="none" stroke="${strokeDetail}" stroke-width="1.1"/>`,
+      )
+    }
+  }
 
-  const shapeSvg = isRound
-    ? `<ellipse cx="64" cy="64" rx="${(rw / 2).toFixed(1)}" ry="${(rd / 2).toFixed(1)}" fill="#e2e8f0" stroke="#1e293b" stroke-width="2.5"/>`
-    : `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${rw.toFixed(1)}" height="${rd.toFixed(1)}" rx="4" fill="#e2e8f0" stroke="#1e293b" stroke-width="2.5"/>`
-
-  // Front direction indicator tick (+Z / bottom edge)
-  const tickY = y + rd
-  const tick = `<line x1="56" y1="${tickY.toFixed(1)}" x2="72" y2="${tickY.toFixed(1)}" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>`
+  if (drawFrontTick) {
+    const tickY = y + rd
+    parts.push(`<line x1="56" y1="${f(tickY)}" x2="72" y2="${f(tickY)}" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>`)
+  }
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
   <title>${escapeXml(slug)}</title>
-  ${shapeSvg}
-  ${tick}
+  ${parts.join('\n  ')}
 </svg>`
 }
 

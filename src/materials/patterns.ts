@@ -359,19 +359,19 @@ function evalLinen(u: number, v: number, ctx: EvalContext, out: PixelSample): vo
 }
 
 function evalVelvet(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
-  const napCloud = periodicDomainWarpFbm2D(u, v, 3, 3, 4, 0.3, ctx.seed)
-  const brushedPile = periodicFbm2D(u, v, 8, 22, 3, (ctx.seed + 61) >>> 0, 0.55)
-  const microTuft = periodicValueNoise2D(u, v, 32, 32, (ctx.seed + 137) >>> 0)
+  // Plush fine velvet upholstery: tight directional micro-pile with subtle soft grazing nap sheen (no blobby clouds)
+  const softFold = periodicFbm2D(u, v, 2, 2, 3, ctx.seed, 0.45)
+  const finePile = periodicFbm2D(u, v, 16, 44, 3, (ctx.seed + 61) >>> 0, 0.58)
+  const microNap = periodicValueNoise2D(u, v, 56, 56, (ctx.seed + 137) >>> 0)
 
-  // Velvet shows rich dark core with luminous grazing nap highlights
-  const sheen = smoothstep(0.35, 0.85, napCloud * 0.75 + brushedPile * 0.25)
-  const baseTone = mixRgb(ctx.darkTint, ctx.lightTint, sheen * 0.78 + 0.14)
-  const mul = 0.84 + brushedPile * 0.24 + (microTuft - 0.5) * 0.08
-  applyRgbTint(out, baseTone, mul, sheen * 16)
+  // Tight tonal range around rich base hue so velvet reads luxurious & uniform, never raw-meat blotchy
+  const sheen = clamp(0.45 + (softFold - 0.5) * 0.36 + (finePile - 0.5) * 0.24, 0, 1)
+  const mul = 0.88 + sheen * 0.2 + (microNap - 0.5) * 0.05
+  applyRgbTint(out, ctx.baseRgb, mul, (sheen - 0.5) * 10)
 
-  out.height = clamp(0.42 + napCloud * 0.26 + (brushedPile - 0.5) * 0.18 + (microTuft - 0.5) * 0.1, 0.18, 0.88)
-  out.roughness = clamp(0.54 + (1 - sheen) * 0.24 + (microTuft - 0.5) * 0.08, 0.42, 0.86)
-  out.ao = clamp(0.82 + napCloud * 0.16, 0.7, 1.0)
+  out.height = clamp(0.46 + (softFold - 0.5) * 0.14 + (finePile - 0.5) * 0.22 + (microNap - 0.5) * 0.12, 0.2, 0.86)
+  out.roughness = clamp(0.56 + (1 - sheen) * 0.22 + (microNap - 0.5) * 0.08, 0.44, 0.84)
+  out.ao = clamp(0.86 + sheen * 0.12, 0.74, 1.0)
   out.metallic = 0
 }
 
@@ -418,21 +418,24 @@ function evalWool(u: number, v: number, ctx: EvalContext, out: PixelSample): voi
 }
 
 function evalBoucle(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
-  // Multi-scale knobby looped bouclé upholstery
-  const loopsA = periodicVoronoi2D(u, v, 14, 14, ctx.seed, 0.92)
-  const loopsB = periodicVoronoi2D(u + 0.037, v + 0.051, 22, 22, (ctx.seed + 199) >>> 0, 0.95)
-  const nubA = smoothstep(0.55, 0.06, loopsA.f1)
-  const nubB = smoothstep(0.52, 0.08, loopsB.f1)
-  const nub = Math.max(nubA * 0.95, nubB * 0.78)
-  const yarnTone = (loopsA.cellId - 0.5) * 0.18 + (loopsB.cellId - 0.5) * 0.1
-  const fiber = periodicFbm2D(u, v, 24, 24, 2, (ctx.seed + 317) >>> 0, 0.6)
+  // 100%-coverage dense overlapping curled wool bouclé upholstery (no dark sparse voids)
+  const loopsA = periodicVoronoi2D(u, v, 24, 24, ctx.seed, 0.92)
+  const loopsB = periodicVoronoi2D(u + 0.029, v + 0.043, 36, 36, (ctx.seed + 199) >>> 0, 0.94)
+  const loopsC = periodicVoronoi2D(u + 0.061, v + 0.017, 48, 48, (ctx.seed + 401) >>> 0, 0.95)
+  // Soft full-coverage curled yarn crowns (broad overlap prevents dark void pockets)
+  const nubA = smoothstep(0.76, 0.14, loopsA.f1)
+  const nubB = smoothstep(0.74, 0.16, loopsB.f1)
+  const nubC = smoothstep(0.72, 0.18, loopsC.f1)
+  const nub = Math.max(nubA * 0.95, nubB * 0.86, nubC * 0.76)
+  const yarnTone = (loopsA.cellId - 0.5) * 0.12 + (loopsB.cellId - 0.5) * 0.08
+  const weaveBase = periodicFbm2D(u, v, 28, 28, 3, (ctx.seed + 317) >>> 0, 0.6)
 
-  const mul = 0.68 + nub * 0.42 + yarnTone + (fiber - 0.5) * 0.1
-  applyRgbTint(out, ctx.baseRgb, mul, nub * 12)
+  const mul = 0.84 + nub * 0.24 + yarnTone + (weaveBase - 0.5) * 0.08
+  applyRgbTint(out, ctx.baseRgb, mul, nub * 7)
 
-  out.height = clamp(0.1 + nub * 0.78 + (fiber - 0.5) * 0.1, 0.04, 0.98)
-  out.roughness = clamp(0.85 + (1 - nub) * 0.12 + (fiber - 0.5) * 0.05, 0.78, 0.98)
-  out.ao = clamp(0.44 + nub * 0.54, 0.28, 1.0)
+  out.height = clamp(0.24 + nub * 0.66 + (weaveBase - 0.5) * 0.1, 0.12, 0.96)
+  out.roughness = clamp(0.84 + (1 - nub) * 0.12 + (weaveBase - 0.5) * 0.05, 0.78, 0.98)
+  out.ao = clamp(0.68 + nub * 0.3, 0.52, 1.0)
   out.metallic = 0
 }
 
@@ -441,27 +444,27 @@ function evalBoucle(u: number, v: number, ctx: EvalContext, out: PixelSample): v
 // ============================================================================
 
 function evalLeather(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
-  // Fine full-grain aniline leather: high-frequency micro-pebble texture driven mostly by Normal + Roughness
+  // Fine full-grain aniline leather: crisp micro-pebble grain readable at 512px without mud-cracks
   const hideSupple = periodicDomainWarpFbm2D(u, v, 4, 4, 3, 0.14, (ctx.seed + 19) >>> 0)
-  const uw = u + (hideSupple - 0.5) * 0.012
-  const vw = v + (periodicFbm2D(u, v, 6, 6, 2, (ctx.seed + 43) >>> 0, 0.5) - 0.5) * 0.012
+  const uw = u + (hideSupple - 0.5) * 0.014
+  const vw = v + (periodicFbm2D(u, v, 6, 6, 2, (ctx.seed + 43) >>> 0, 0.5) - 0.5) * 0.014
 
-  // High-frequency fine micro-pebble grain (scale 48x48) + ultra-subtle natural hide pore variation
-  const pebble = periodicVoronoi2D(uw, vw, 48, 48, ctx.seed, 0.86)
+  // High-frequency tactile micro-pebble hide grain (scale 44x44) + subtle pore relief
+  const pebble = periodicVoronoi2D(uw, vw, 44, 44, ctx.seed, 0.88)
   const microGrain = periodicFbm2D(u, v, 32, 32, 2, (ctx.seed + 263) >>> 0, 0.55)
 
-  const pebbleCrown = smoothstep(0.015, 0.22, pebble.edgeDist)
-  const dome = Math.pow(pebbleCrown, 0.55)
-  const grainVar = (pebble.cellId - 0.5) * 0.045
+  const pebbleCrown = smoothstep(0.02, 0.25, pebble.edgeDist)
+  const dome = Math.pow(pebbleCrown, 0.6)
+  const grainVar = (pebble.cellId - 0.5) * 0.07
 
-  // Subtle <8% albedo modulation so leather looks smooth & luxurious, not cracked mud
-  const mul = 0.91 + dome * 0.11 + (hideSupple - 0.5) * 0.07 + grainVar
-  const crownLift = dome * 7 + (microGrain - 0.5) * 4
+  // Balanced 5-8% pebble albedo contrast + tactile normal/roughness micro-relief
+  const mul = 0.88 + dome * 0.17 + (hideSupple - 0.5) * 0.08 + grainVar
+  const crownLift = dome * 10 + (microGrain - 0.5) * 4
   applyRgbTint(out, ctx.baseRgb, mul, crownLift)
 
-  out.height = clamp(0.36 + dome * 0.44 + (hideSupple - 0.5) * 0.12 + (microGrain - 0.5) * 0.06, 0.14, 0.92)
-  out.roughness = clamp(0.34 + (1 - pebbleCrown) * 0.22 + (1 - hideSupple) * 0.08 + grainVar * 0.25, 0.26, 0.64)
-  out.ao = clamp(0.84 + pebbleCrown * 0.14 + (hideSupple - 0.5) * 0.04, 0.68, 1.0)
+  out.height = clamp(0.3 + dome * 0.54 + (hideSupple - 0.5) * 0.1 + (microGrain - 0.5) * 0.06, 0.12, 0.94)
+  out.roughness = clamp(0.32 + (1 - pebbleCrown) * 0.24 + (1 - hideSupple) * 0.08 + grainVar * 0.25, 0.24, 0.66)
+  out.ao = clamp(0.78 + pebbleCrown * 0.2 + (hideSupple - 0.5) * 0.04, 0.62, 1.0)
   out.metallic = 0
 }
 
@@ -470,19 +473,19 @@ function evalLeather(u: number, v: number, ctx: EvalContext, out: PixelSample): 
 // ============================================================================
 
 function evalCopper(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
-  // Clean uniform brushed architectural satin copper (no distracting isolated green patina blobs)
-  const fineBrush = periodicFbm2D(u, v, 2, 48, 3, ctx.seed, 0.6)
-  const medBrush = periodicFbm2D(u, v, 2, 18, 2, (ctx.seed + 73) >>> 0, 0.52)
-  const rollSheen = periodicFbm2D(u, v, 4, 4, 3, (ctx.seed + 191) >>> 0, 0.5)
+  // High-frequency fine anisotropic brushed architectural copper (zero wide wood-grain bands)
+  const hairline = periodicFbm2D(u, v, 2, 96, 3, ctx.seed, 0.62)
+  const microBrush = periodicValueNoise2D(u, v, 4, 144, (ctx.seed + 73) >>> 0)
+  const rollSheen = periodicFbm2D(u, v, 3, 4, 2, (ctx.seed + 191) >>> 0, 0.45)
 
-  const brush = fineBrush * 0.65 + medBrush * 0.35
-  const mul = 0.9 + brush * 0.18 + (rollSheen - 0.5) * 0.08
-  applyRgbTint(out, ctx.baseRgb, mul, (brush - 0.5) * 10)
+  const brush = hairline * 0.6 + microBrush * 0.4
+  const mul = 0.94 + (brush - 0.5) * 0.1 + (rollSheen - 0.5) * 0.05
+  applyRgbTint(out, ctx.baseRgb, mul, (brush - 0.5) * 6)
 
-  out.height = clamp(0.46 + (brush - 0.5) * 0.22 + (rollSheen - 0.5) * 0.06, 0.24, 0.78)
-  out.roughness = clamp(0.24 + (1 - brush) * 0.11 + (rollSheen - 0.5) * 0.04, 0.18, 0.38)
-  out.ao = clamp(0.92 + (brush - 0.5) * 0.08, 0.82, 1.0)
-  out.metallic = clamp(0.94 + (brush - 0.5) * 0.04, 0.9, 0.97)
+  out.height = clamp(0.48 + (brush - 0.5) * 0.24 + (rollSheen - 0.5) * 0.04, 0.24, 0.78)
+  out.roughness = clamp(0.22 + (1 - brush) * 0.1 + (rollSheen - 0.5) * 0.03, 0.16, 0.34)
+  out.ao = clamp(0.94 + (brush - 0.5) * 0.06, 0.86, 1.0)
+  out.metallic = clamp(0.96 + (brush - 0.5) * 0.03, 0.92, 0.99)
 }
 
 function evalPolishedMetal(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
@@ -878,46 +881,47 @@ function evalStoneWall(u: number, v: number, ctx: EvalContext, out: PixelSample)
 }
 
 function evalTerrazzo(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
-  // Clean bright architectural cementitious binder + crisp multi-scale angular Voronoi stone chips
-  const binder = periodicFbm2D(u, v, 8, 8, 3, ctx.seed, 0.52)
-  const fineSand = periodicValueNoise2D(u, v, 36, 36, (ctx.seed + 43) >>> 0)
+  // Clean architectural cement binder + crisp well-spaced Venetian terrazzo chips + fine salt/pepper micro-aggregate
+  const binder = periodicFbm2D(u, v, 8, 8, 3, ctx.seed, 0.5)
+  const fineSand = periodicValueNoise2D(u, v, 64, 64, (ctx.seed + 43) >>> 0)
+  const microSpeck = periodicValueNoise2D(u, v, 96, 96, (ctx.seed + 389) >>> 0)
 
-  const chipsLg = periodicVoronoi2D(u, v, 10, 10, (ctx.seed + 103) >>> 0, 0.94)
-  const chipsSm = periodicVoronoi2D(u + 0.07, v + 0.11, 22, 22, (ctx.seed + 239) >>> 0, 0.96)
+  const chipsLg = periodicVoronoi2D(u, v, 15, 15, (ctx.seed + 103) >>> 0, 0.92)
+  const chipsSm = periodicVoronoi2D(u + 0.07, v + 0.11, 32, 32, (ctx.seed + 239) >>> 0, 0.95)
 
-  // Sharp angular chip masks (tight crisp boundaries)
-  const isLgChip = chipsLg.cellId > 0.5 && chipsLg.edgeDist > 0.13
-  const isSmChip = !isLgChip && chipsSm.cellId > 0.58 && chipsSm.edgeDist > 0.14
+  // Non-overlapping distance-field clipped angular chips (well-spaced inside clean cement matrix)
+  const isLgChip = chipsLg.cellId > 0.58 && chipsLg.edgeDist > 0.2 && chipsLg.f1 < 0.38
+  const isSmChip = !isLgChip && chipsSm.cellId > 0.62 && chipsSm.edgeDist > 0.18 && chipsSm.f1 < 0.36
 
-  const binderMul = 0.98 + (binder - 0.5) * 0.1 + (fineSand - 0.5) * 0.05
-  applyRgbTint(out, ctx.baseRgb, binderMul, 8)
+  const speckShift = microSpeck > 0.88 ? 14 : microSpeck < 0.1 ? -18 : 0
+  const binderMul = 1.0 + (binder - 0.5) * 0.08 + (fineSand - 0.5) * 0.04
+  applyRgbTint(out, ctx.baseRgb, binderMul, 10 + speckShift)
 
-  let height = 0.48 + (binder - 0.5) * 0.06 + (fineSand - 0.5) * 0.03
-  let rough = 0.34 + (1 - binder) * 0.1
+  let height = 0.48 + (binder - 0.5) * 0.05 + (fineSand - 0.5) * 0.03
+  let rough = 0.32 + (1 - binder) * 0.09
   let ao = 0.96
 
   if (isLgChip || isSmChip) {
     const chipId = isLgChip ? chipsLg.cellId : chipsSm.cellId
     const edge = isLgChip ? chipsLg.edgeDist : chipsSm.edgeDist
-    const chipEdge = smoothstep(isLgChip ? 0.13 : 0.14, isLgChip ? 0.165 : 0.175, edge)
+    const chipEdge = smoothstep(isLgChip ? 0.2 : 0.18, isLgChip ? 0.23 : 0.21, edge)
     const bucket = Math.floor(fract(chipId * 13.7) * 5)
 
-    // Curated high-contrast architectural marble/quartz aggregate chips
     let chipRgb: readonly [number, number, number]
     if (bucket === 0) {
-      chipRgb = modulateRgb(ctx.baseRgb, { satScale: 0.25, valScale: 1.38, valOffset: 0.1 })
+      chipRgb = modulateRgb(ctx.baseRgb, { satScale: 0.2, valScale: 1.38, valOffset: 0.12 })
     } else if (bucket === 1) {
-      chipRgb = modulateRgb(ctx.baseRgb, { satScale: 0.55, valScale: 0.44 })
+      chipRgb = modulateRgb(ctx.baseRgb, { satScale: 0.45, valScale: 0.42 })
     } else if (bucket === 2) {
-      chipRgb = modulateRgb(ctx.baseRgb, { hueShift: -24, satOffset: 0.18, valScale: 0.98 })
+      chipRgb = modulateRgb(ctx.baseRgb, { hueShift: -20, satOffset: 0.14, valScale: 0.96 })
     } else if (bucket === 3) {
-      chipRgb = modulateRgb(ctx.baseRgb, { hueShift: 26, satOffset: 0.14, valScale: 0.78 })
+      chipRgb = modulateRgb(ctx.baseRgb, { hueShift: 22, satOffset: 0.12, valScale: 0.78 })
     } else {
-      chipRgb = modulateRgb(ctx.baseRgb, { hueShift: -8, satOffset: 0.08, valScale: 1.2 })
+      chipRgb = modulateRgb(ctx.baseRgb, { hueShift: -6, satOffset: 0.06, valScale: 1.18 })
     }
 
-    const chipVein = periodicValueNoise2D(u, v, 28, 28, (ctx.seed + 313) >>> 0)
-    const chipMul = 0.93 + chipVein * 0.14
+    const chipVein = periodicValueNoise2D(u, v, 32, 32, (ctx.seed + 313) >>> 0)
+    const chipMul = 0.94 + chipVein * 0.12
     const cR = chipRgb[0] * chipMul
     const cG = chipRgb[1] * chipMul
     const cB = chipRgb[2] * chipMul
@@ -926,9 +930,9 @@ function evalTerrazzo(u: number, v: number, ctx: EvalContext, out: PixelSample):
     out.g = lerp(out.g, cG, chipEdge)
     out.b = lerp(out.b, cB, chipEdge)
 
-    height = lerp(height - 0.03, 0.58 + (chipVein - 0.5) * 0.05, chipEdge)
-    rough = lerp(rough, 0.16 + (1 - chipVein) * 0.07, chipEdge)
-    ao = lerp(0.88, 0.99, chipEdge)
+    height = lerp(height - 0.02, 0.56 + (chipVein - 0.5) * 0.04, chipEdge)
+    rough = lerp(rough, 0.16 + (1 - chipVein) * 0.06, chipEdge)
+    ao = lerp(0.9, 0.99, chipEdge)
   }
 
   out.height = clamp(height, 0.2, 0.85)
@@ -1089,26 +1093,26 @@ function evalGaragePanel(u: number, v: number, ctx: EvalContext, out: PixelSampl
   const gu = fract(u) * coffers
   const lu = gu - Math.floor(gu)
 
-  // Deep horizontal section seam
-  const sectionSeam = smoothstep(0.02, 0.065, Math.min(lv, 1 - lv))
+  // Crisp narrow horizontal section seam (sharp architectural bevel, zero muddy blur)
+  const sectionSeam = smoothstep(0.012, 0.032, Math.min(lv, 1 - lv))
 
-  // Stamped raised coffer bevel frame inside each panel
-  const cofferDistX = Math.min(lu - 0.08, 0.92 - lu)
-  const cofferDistY = Math.min(lv - 0.16, 0.84 - lv)
+  // Crisp stamped rectangular coffer molding groove inside each panel
+  const cofferDistX = Math.min(lu - 0.09, 0.91 - lu)
+  const cofferDistY = Math.min(lv - 0.17, 0.83 - lv)
   const cofferInner = Math.min(cofferDistX, cofferDistY)
-  const cofferRecess = smoothstep(-0.02, 0.035, cofferInner) * (1 - smoothstep(0.055, 0.1, cofferInner))
+  const cofferRecess = smoothstep(-0.008, 0.014, cofferInner) * (1 - smoothstep(0.036, 0.056, cofferInner))
 
-  // Subtle horizontal steel embossing grain
-  const rib = 0.5 + 0.5 * Math.sin(TWO_PI * 16 * v)
-  const microPaint = periodicFbm2D(u, v, 10, 28, 3, ctx.seed, 0.5)
+  // Fine painted steel micro-embossing grain
+  const rib = 0.5 + 0.5 * Math.sin(TWO_PI * 24 * v)
+  const microPaint = periodicFbm2D(u, v, 16, 40, 3, ctx.seed, 0.5)
 
-  const hPanel = 0.66 - cofferRecess * 0.28 + (rib - 0.5) * 0.04 + (microPaint - 0.5) * 0.04
-  const mul = (0.94 + (microPaint - 0.5) * 0.08 - cofferRecess * 0.09) * lerp(0.62, 1.0, sectionSeam)
+  const hPanel = 0.68 - cofferRecess * 0.34 + (rib - 0.5) * 0.03 + (microPaint - 0.5) * 0.03
+  const mul = (0.96 + (microPaint - 0.5) * 0.05 - cofferRecess * 0.055) * lerp(0.72, 1.0, sectionSeam)
   applyRgbTint(out, ctx.baseRgb, mul)
 
-  out.height = clamp(lerp(0.16, hPanel, sectionSeam), 0.08, 0.92)
-  out.roughness = clamp(0.42 + (microPaint - 0.5) * 0.12 + (1 - sectionSeam) * 0.25, 0.3, 0.78)
-  out.ao = clamp(lerp(0.44, 0.97 - cofferRecess * 0.18, sectionSeam), 0.3, 1.0)
+  out.height = clamp(lerp(0.14, hPanel, sectionSeam), 0.08, 0.92)
+  out.roughness = clamp(0.4 + (microPaint - 0.5) * 0.1 + (1 - sectionSeam) * 0.25, 0.3, 0.76)
+  out.ao = clamp(lerp(0.48, 0.98 - cofferRecess * 0.16, sectionSeam), 0.34, 1.0)
   out.metallic = 0.14 // lightly powder-coated galvanized steel
 }
 

@@ -475,10 +475,11 @@ export const KITCHEN_BATH_BUILDERS: Record<string, SlugBuilderFn> = {
     addRoundedRectExtrude(g, w * 0.98, 0.08, freezerH, 0.02, 0, fzY, d * 0.44, p.metalChrome)
     addCyl(g, 0.013, 0.013, w * 0.76, 0, fzY + freezerH * 0.32, d * 0.505, p.metalBrushed, 10, [0, 0, Math.PI / 2])
 
-    // Upper refrigerator door + vertical chrome handle
-    const upY = footH + freezerH + 0.016 + upperH / 2
+    // Upper refrigerator door + crisp horizontal freezer/fridge dark split reveal + vertical chrome handle
+    const upY = footH + freezerH + 0.02 + upperH / 2
+    addBox(g, w * 0.985, 0.016, 0.018, 0, footH + freezerH + 0.009, d * 0.486, p.metalDark)
     addRoundedRectExtrude(g, w * 0.98, 0.08, upperH, 0.02, 0, upY, d * 0.44, p.metalChrome)
-    addCyl(g, 0.014, 0.014, upperH * 0.55, -w * 0.4, upY - upperH * 0.08, d * 0.505, p.metalBrushed, 10)
+    addCyl(g, 0.015, 0.015, upperH * 0.55, -w * 0.4, upY - upperH * 0.08, d * 0.51, p.metalDark, 10)
     // Standoff brackets for handle
     for (const oy of [-upperH * 0.3, upperH * 0.16]) {
       addBox(g, 0.022, 0.022, 0.045, -w * 0.4, upY + oy, d * 0.48, p.metalDark)
@@ -948,38 +949,56 @@ export const KITCHEN_BATH_BUILDERS: Record<string, SlugBuilderFn> = {
 
   'shower-angle': (w, h, d, p) => {
     const g = new THREE.Group()
-    // Neo-angle corner glass shower enclosure (0.83 x 1.81 x 0.83)
-    const trayH = 0.09
+    // True 5-sided neo-angle corner glass shower enclosure with 45-degree chamfered front entry (0.83 x 1.81 x 0.83)
+    const trayH = 0.095
     const glassH = h - trayH - 0.02
     const glassY = trayH + glassH / 2
-    const cut = 0.34 // front corner chamfer
+    const cut = 0.44 // bold 45-degree front corner chamfer so neo-angle pentagon silhouette reads unmistakably
 
-    // Corner base tray with chamfered front look (layered main pan + recessed drain)
-    addBox(g, w, trayH, d * (1 - cut), 0, trayH / 2, -d * (cut / 2), p.ceramicWhite)
-    addBox(g, w * (1 - cut), trayH, d, -w * (cut / 2), trayH / 2, 0, p.ceramicWhite)
-    addCyl(g, 0.04, 0.04, 0.014, -w * 0.16, trayH + 0.004, -d * 0.16, p.metalChrome, 14)
+    // True 5-sided pentagon ceramic shower pan via ExtrudeGeometry
+    const panShape = new THREE.Shape()
+    panShape.moveTo(-w / 2, -d / 2)
+    panShape.lineTo(w / 2, -d / 2)
+    panShape.lineTo(w / 2, d / 2 - d * cut)
+    panShape.lineTo(w / 2 - w * cut, d / 2)
+    panShape.lineTo(-w / 2, d / 2)
+    panShape.closePath()
+    const panGeo = new THREE.ExtrudeGeometry(panShape, {
+      depth: trayH,
+      bevelEnabled: false,
+    })
+    panGeo.rotateX(Math.PI / 2)
+    const panMesh = new THREE.Mesh(panGeo, p.ceramicWhite)
+    panMesh.position.set(0, trayH, 0)
+    g.add(panMesh)
+    addCyl(g, 0.042, 0.042, 0.014, -w * 0.14, trayH + 0.006, -d * 0.14, p.metalChrome, 14)
 
-    // Rear wall panels (-Z, -X)
-    addBox(g, w, glassH, 0.024, 0, glassY, -d / 2 + 0.012, p.stoneLight)
-    addBox(g, 0.024, glassH, d, -w / 2 + 0.012, glassY, 0, p.stoneLight)
+    // Rear tiled stone wall panels (-Z, -X)
+    addBox(g, w, glassH, 0.026, 0, glassY, -d / 2 + 0.013, p.stoneLight)
+    addBox(g, 0.026, glassH, d, -w / 2 + 0.013, glassY, 0, p.stoneLight)
 
-    // Side fixed glass panels + angled 45-degree front glass door & framing posts
+    // Side fixed glass panels + bold 45-degree chamfered front glass door + matte-dark structural frame
     const sideLen = d * (1 - cut)
     const frontLen = w * (1 - cut)
-    addBox(g, 0.012, glassH, sideLen, w / 2 - 0.015, glassY, -d / 2 + sideLen / 2, p.glass)
-    addBox(g, frontLen, glassH, 0.012, -w / 2 + frontLen / 2, glassY, d / 2 - 0.015, p.glass)
+    addBox(g, 0.014, glassH, sideLen, w / 2 - 0.016, glassY, -d / 2 + sideLen / 2, p.glass)
+    addBox(g, frontLen, glassH, 0.014, -w / 2 + frontLen / 2, glassY, d / 2 - 0.016, p.glass)
+    // Side/front top header rails
+    addBox(g, 0.032, 0.032, sideLen, w / 2 - 0.016, h - 0.016, -d / 2 + sideLen / 2, p.metalDark)
+    addBox(g, frontLen, 0.032, 0.032, -w / 2 + frontLen / 2, h - 0.016, d / 2 - 0.016, p.metalDark)
 
-    // Angled diagonal glass door spanning the cut corner
+    // Angled 45-degree diagonal neo-angle door spanning the cut corner
     const diagLen = Math.hypot(w * cut, d * cut)
     const diagX = w / 2 - (w * cut) / 2
     const diagZ = d / 2 - (d * cut) / 2
     addBox(g, diagLen, glassH, 0.014, diagX, glassY, diagZ, p.glass, [0, Math.PI / 4, 0])
-    // Diagonal door frame rails + vertical chrome handle
-    addBox(g, diagLen, 0.03, 0.028, diagX, h - 0.015, diagZ, p.metalChrome, [0, Math.PI / 4, 0])
-    addBox(g, diagLen, 0.03, 0.028, diagX, trayH + 0.015, diagZ, p.metalChrome, [0, Math.PI / 4, 0])
-    addBox(g, 0.028, glassH, 0.028, w / 2 - 0.015, glassY, d / 2 - d * cut, p.metalChrome)
-    addBox(g, 0.028, glassH, 0.028, w / 2 - w * cut, glassY, d / 2 - 0.015, p.metalChrome)
-    addCyl(g, 0.009, 0.009, 0.3, diagX + 0.03, h * 0.48, diagZ + 0.03, p.metalChrome, 10)
+    addBox(g, diagLen, 0.036, 0.034, diagX, h - 0.018, diagZ, p.metalDark, [0, Math.PI / 4, 0])
+    addBox(g, diagLen, 0.036, 0.034, diagX, trayH + 0.018, diagZ, p.metalDark, [0, Math.PI / 4, 0])
+    // Vertical structural corner framing posts along pentagon vertices
+    addBox(g, 0.034, glassH, 0.034, w / 2 - 0.016, glassY, d / 2 - d * cut, p.metalDark)
+    addBox(g, 0.034, glassH, 0.034, w / 2 - w * cut, glassY, d / 2 - 0.016, p.metalDark)
+    addBox(g, 0.034, glassH, 0.034, w / 2 - 0.016, glassY, -d / 2 + 0.016, p.metalDark)
+    addBox(g, 0.034, glassH, 0.034, -w / 2 + 0.016, glassY, d / 2 - 0.016, p.metalDark)
+    addCyl(g, 0.011, 0.011, 0.34, diagX + 0.04, h * 0.48, diagZ + 0.04, p.metalChrome, 10)
 
     // Corner-mounted shower column facing diagonally into stall
     addShowerColumn(g, -w * 0.34, trayH, -d * 0.34, glassH * 0.9, p, Math.PI / 4)

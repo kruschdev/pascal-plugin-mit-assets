@@ -436,26 +436,25 @@ export const FURNITURE_BUILDERS: Record<string, SlugBuilderFn> = {
 
   'bean-bag': (w, h, d, p) => {
     const g = new THREE.Group()
-    // Single sculpted smooth pear-shaped slouchy bean-bag pouf (zero intersecting faceted spheres)
+    // Soft slumped matte-fabric lounge bean-bag pouf (no metal ring, no onion point, ultra-matte upholstery)
+    const matteFabric = p.custom(0x526b82, 0.95, 0.0)
     const rx = w * 0.49
     const rz = d * 0.49
-    const geo = new THREE.SphereGeometry(1, 28, 22)
+    const geo = new THREE.SphereGeometry(1, 32, 24)
     const pos = geo.attributes.position!
     for (let i = 0; i < pos.count; i++) {
       const vx = pos.getX(i)
       const vy = pos.getY(i)
       const vz = pos.getZ(i)
-      // Normalize height t in [0..1] from bottom (-1) to top (+1)
       const t = (vy + 1) * 0.5
-      // Pear profile: plump wide base tapering organically to gathered backrest peak toward -Z
-      const radialScale = t < 0.22 ? 0.78 + (t / 0.22) * 0.24 : 1.02 - Math.pow((t - 0.22) / 0.78, 1.35) * 0.68
-      // Subtle organic seat indentation on front-upper (+Z) slope
-      const seatDip = vz > 0.1 && t > 0.25 && t < 0.75 ? Math.sin(((t - 0.25) / 0.5) * Math.PI) * vz * 0.14 : 0
-      // Lean peak gently backward toward -Z for backrest support
-      const backLeanZ = -Math.pow(t, 1.6) * 0.26
-      // Flatten bottom slightly so it sits naturally on the floor
-      const yOut = Math.pow(t, 0.92) * h * 0.96 - seatDip * h * 0.25
-      pos.setXYZ(i, vx * rx * radialScale, Math.max(0, yOut), (vz * radialScale + backLeanZ) * rz)
+      // Wide slumped cushion base tapering gently to a broad soft rounded backrest crown (not pointy!)
+      const radialScale = t < 0.25 ? 0.84 + (t / 0.25) * 0.18 : 1.02 - Math.pow((t - 0.25) / 0.75, 1.8) * 0.38
+      // Cozy reclined seat scoop indentation on front-upper (+Z) slope
+      const seatDip = vz > 0.05 && t > 0.2 && t < 0.88 ? Math.sin(((t - 0.2) / 0.68) * Math.PI) * Math.pow(vz, 0.85) * 0.34 : 0
+      // Gentle rear backrest lean (-Z)
+      const backLeanZ = -Math.pow(t, 1.4) * 0.22
+      const yOut = Math.pow(t, 1.08) * h * 0.96 - seatDip * h * 0.42
+      pos.setXYZ(i, vx * rx * radialScale, Math.max(0.002, yOut), (vz * radialScale + backLeanZ) * rz)
     }
     geo.computeVertexNormals()
     const nrm = geo.attributes.normal!
@@ -470,13 +469,11 @@ export const FURNITURE_BUILDERS: Record<string, SlugBuilderFn> = {
         nrm.setXYZ(i, nx / len, ny / len, nz / len)
       }
     }
-    const body = new THREE.Mesh(geo, p.fabricAccent)
-    g.add(body)
-    // Stitched top carry handle loop, snug piped welt & tucked anti-slip floor pad
-    addTorus(g, 0.038, 0.01, 0, h * 0.955, -d * 0.13, p.fabricNeutral, [0, Math.PI / 2, 0])
-    addTorus(g, rx * 0.76, 0.01, 0, h * 0.14, 0, p.fabricNeutral, [Math.PI / 2, 0, 0])
-    addCyl(g, rx * 0.52, rx * 0.56, 0.014, 0, 0.007, 0, p.rubberBlack, 20)
-    addCyl(g, 0.022, 0.03, 0.018, 0, h * 0.92, -d * 0.13, p.fabricNeutral, 12)
+    g.add(new THREE.Mesh(geo, matteFabric))
+    // Subtle soft fabric seat bolster cushion, stitched fabric label tab & top cloth grab loop
+    addSphere(g, 1, 0, h * 0.24, d * 0.18, matteFabric, [rx * 0.76, h * 0.22, rz * 0.56], 18)
+    addTorus(g, 0.032, 0.009, 0, h * 0.94, -d * 0.16, p.fabricNeutral, [0.3, Math.PI / 2, 0])
+    addBox(g, 0.04, 0.015, 0.02, rx * 0.82, h * 0.22, d * 0.15, p.fabricNeutral)
     return g
   },
 
@@ -1271,14 +1268,21 @@ export const FURNITURE_BUILDERS: Record<string, SlugBuilderFn> = {
     addBox(g, fireW, fireH * 0.2, d * 0.88, 0, hearthH + fireH * 0.9, -d * 0.04, p.stoneLight)
     // Dark steel recessed firebox back & inner walls
     addBox(g, fireW, fireH * 0.82, 0.024, 0, hearthH + fireH * 0.41, -d * 0.44, p.metalDark)
-    // Iron grate + glowing ember bed + crossed firewood logs
-    addBox(g, fireW * 0.72, 0.025, d * 0.5, 0, hearthH + 0.03, 0, p.metalDark)
-    addRoundedRectExtrude(g, fireW * 0.62, d * 0.42, 0.04, 0.02, 0, hearthH + 0.06, 0, p.emissiveRed)
-    addCyl(g, 0.032, 0.036, fireW * 0.56, 0, hearthH + 0.1, 0, p.barkBrown, 8, [0.08, 0.2, Math.PI / 2])
-    addCyl(g, 0.028, 0.032, fireW * 0.48, 0.04, hearthH + 0.14, 0.01, p.barkBrown, 8, [-0.1, -0.35, Math.PI / 2 - 0.25])
-    // Stylized flame glow tongues
-    addSphere(g, 0.06, -0.05, hearthH + 0.22, 0, p.emissiveWarm, [0.7, 1.5, 0.45], 10)
-    addSphere(g, 0.05, 0.06, hearthH + 0.2, 0, p.emissiveRed, [0.65, 1.3, 0.45], 10)
+    // Iron grate + glowing ember bed + horizontal charred firewood logs + vibrant tapered flames
+    const flameOrange = p.custom(0xff7a1a, 0.3, 0.0)
+    flameOrange.emissive.setHex(0xff6b1a)
+    flameOrange.emissiveIntensity = 0.95
+    const flameAmber = p.custom(0xffb830, 0.25, 0.0)
+    flameAmber.emissive.setHex(0xffaa22)
+    flameAmber.emissiveIntensity = 1.0
+    addBox(g, fireW * 0.72, 0.025, d * 0.48, 0, hearthH + 0.03, 0, p.metalDark)
+    addRoundedRectExtrude(g, fireW * 0.64, d * 0.4, 0.036, 0.02, 0, hearthH + 0.055, 0, flameOrange)
+    addCyl(g, 0.036, 0.038, fireW * 0.58, 0, hearthH + 0.095, -0.02, p.woodDark, 10, [0, 0.12, Math.PI / 2])
+    addCyl(g, 0.032, 0.034, fireW * 0.5, 0.03, hearthH + 0.13, 0.03, p.barkBrown, 10, [0, -0.22, Math.PI / 2 - 0.14])
+    // Tapered fiery orange/amber conical flame tongues
+    addCyl(g, 0.005, 0.048, 0.18, -0.06, hearthH + 0.21, 0, flameOrange, 8, [0, 0, 0.08])
+    addCyl(g, 0.004, 0.042, 0.22, 0.01, hearthH + 0.23, 0.01, flameAmber, 8, [0, 0, -0.05])
+    addCyl(g, 0.004, 0.038, 0.16, 0.08, hearthH + 0.2, -0.01, flameOrange, 8, [0, 0, -0.1])
     // Front tempered glass spark screen
     addBox(g, fireW * 0.92, fireH * 0.76, 0.01, 0, hearthH + fireH * 0.39, d * 0.36, p.glass)
     return g
@@ -1286,34 +1290,35 @@ export const FURNITURE_BUILDERS: Record<string, SlugBuilderFn> = {
 
   'suspended-fireplace': (w, h, d, p) => {
     const g = new THREE.Group()
-    // Iconic ceiling-suspended mid-century steel hearth (Gyrofocus-style, 0.92 x 2.4 x 0.92)
-    const r = Math.min(w, d) * 0.48
-    const bowlY = h * 0.2
-    const flueR = r * 0.22
+    // Iconic wide flattened oblate Gyrofocus ceiling-suspended hearth with open glowing front mouth
+    const r = Math.min(w, d) * 0.495
+    const bowlY = h * 0.16
+    const flueR = r * 0.16
+    const flameOrange = p.custom(0xff7a1a, 0.3, 0.0)
+    flameOrange.emissive.setHex(0xff6b1a)
+    flameOrange.emissiveIntensity = 0.95
+    const flameAmber = p.custom(0xffb830, 0.25, 0.0)
+    flameAmber.emissive.setHex(0xffaa22)
+    flameAmber.emissiveIntensity = 1.0
 
-    // Ceiling mounting flange plate at y = h
-    addCyl(g, flueR * 1.9, flueR * 1.9, 0.04, 0, h - 0.02, 0, p.metalDark, 20)
-    // Long vertical black-steel flue pipe
-    const flueBottom = bowlY + r * 0.85
+    // Ceiling mounting flange plate at y = h + sleek slender vertical matte-black flue pipe
+    addCyl(g, flueR * 2.1, flueR * 2.1, 0.04, 0, h - 0.02, 0, p.metalDark, 22)
+    const flueBottom = bowlY + r * 0.62
     const flueH = Math.max(0.2, h - 0.04 - flueBottom)
-    addCyl(g, flueR, flueR, flueH, 0, flueBottom + flueH / 2, 0, p.metalDark, 18)
+    addCyl(g, flueR, flueR, flueH, 0, flueBottom + flueH / 2, 0, p.metalDark, 20)
 
-    // Sculpted conical upper hood & curved rounded underside fire bowl
-    addCyl(g, flueR * 1.1, r * 0.98, r * 0.78, 0, bowlY + r * 0.56, 0, p.metalDark, 26)
-    addSphere(g, 1, 0, bowlY + r * 0.08, 0, p.metalDark, [r, r * 0.42, r], 24)
-    // Rim collar around fire chamber equator
-    addTorus(g, r * 0.96, 0.024, 0, bowlY + r * 0.18, 0, p.metalDark, [Math.PI / 2, 0, 0])
+    // Wide sculpted Gyrofocus oblate disc hood + smooth shallow curved fire bowl
+    addCyl(g, flueR * 1.15, r * 0.99, r * 0.5, 0, bowlY + r * 0.42, 0, p.metalDark, 30)
+    addSphere(g, 1, 0, bowlY + r * 0.1, 0, p.metalDark, [r, r * 0.32, r], 26)
+    addTorus(g, r * 0.96, 0.02, 0, bowlY + r * 0.18, 0, p.metalDark, [Math.PI / 2, 0, 0])
 
-    // Recessed front firebox hearth opening strictly clamped inside bowl/hood radius (never protrudes!)
-    addRoundedRectExtrude(g, r * 0.82, r * 0.44, 0.04, 0.04, 0, bowlY + r * 0.2, r * 0.26, p.emissiveRed)
-    // Crossed logs & compact glowing flame core nestled inside front hearth mouth
-    addCyl(g, 0.032, 0.036, r * 0.68, 0, bowlY + r * 0.26, r * 0.34, p.barkBrown, 8, [0.1, 0.2, Math.PI / 2])
-    addSphere(g, r * 0.16, 0, bowlY + r * 0.36, r * 0.38, p.emissiveWarm, [0.85, 1.15, 0.55], 12)
-    addSphere(g, r * 0.11, -r * 0.12, bowlY + r * 0.33, r * 0.4, p.emissiveRed, [0.75, 1.0, 0.5], 10)
-    // Dark steel hearth mouth framing cheeks flanking the opening
-    for (const sx of [-1, 1]) {
-      addBox(g, 0.035, r * 0.36, 0.08, sx * r * 0.46, bowlY + r * 0.34, r * 0.48, p.metalDark, [0, sx * 0.4, 0])
-    }
+    // Wide open front firebox hearth mouth facing +Z (strictly within bowl radius r, clearly visible from 3/4 view!)
+    addBox(g, r * 1.1, r * 0.34, r * 0.24, 0, bowlY + r * 0.28, r * 0.64, p.plasticDark)
+    addRoundedRectExtrude(g, r * 0.94, r * 0.28, 0.032, 0.03, 0, bowlY + r * 0.16, r * 0.62, flameOrange)
+    addCyl(g, 0.024, 0.028, r * 0.72, 0, bowlY + r * 0.21, r * 0.64, p.barkBrown, 8, [0, 0.15, Math.PI / 2])
+    addCyl(g, 0.004, 0.042, r * 0.28, -r * 0.14, bowlY + r * 0.32, r * 0.66, flameOrange, 8)
+    addCyl(g, 0.004, 0.048, r * 0.32, 0.02, bowlY + r * 0.34, r * 0.68, flameAmber, 8)
+    addCyl(g, 0.004, 0.036, r * 0.24, r * 0.18, bowlY + r * 0.31, r * 0.65, flameOrange, 8)
     return g
   },
 

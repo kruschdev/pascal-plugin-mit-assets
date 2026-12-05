@@ -160,7 +160,8 @@ const buildTesla: SlugBuilderFn = (w, h, d, p) => {
   ]
   addCarProfileExtrude(inner, cabinPts, carW * 0.78, carW * 0.065, bodyH * 0.04, 'z', p.ceramicWhite)
 
-  // Panoramic dark tinted glass roof + raked windshield + fastback rear hatch glass (proud of cabin center, flanked by white rails)
+  // Panoramic dark smoked automotive glass roof + raked windshield + fastback hatch glass (high contrast vs white body)
+  const autoGlass = p.custom(0x1b2636, 0.1, 0.24)
   const glassRoofPts: ReadonlyArray<readonly [number, number]> = [
     [-carL * 0.375, sillY + bodyH * 0.56],
     [-carL * 0.245, sillY + bodyH * 0.875],
@@ -168,9 +169,9 @@ const buildTesla: SlugBuilderFn = (w, h, d, p) => {
     [carL * 0.105, sillY + bodyH * 0.975],
     [carL * 0.275, sillY + bodyH * 0.56],
   ]
-  addCarProfileExtrude(inner, glassRoofPts, carW * 0.68, carW * 0.025, bodyH * 0.022, 'z', p.glass)
+  addCarProfileExtrude(inner, glassRoofPts, carW * 0.68, carW * 0.025, bodyH * 0.022, 'z', autoGlass)
 
-  // Flush dark side-window daylight opening (DLO) cleanly proud of cabin side tumblehome
+  // Flush dark smoked side-window daylight opening (DLO) cleanly proud of cabin side tumblehome
   const sideWinPts: ReadonlyArray<readonly [number, number]> = [
     [-carL * 0.28, sillY + bodyH * 0.59],
     [-carL * 0.19, sillY + bodyH * 0.81],
@@ -178,7 +179,7 @@ const buildTesla: SlugBuilderFn = (w, h, d, p) => {
     [carL * 0.08, sillY + bodyH * 0.86],
     [carL * 0.18, sillY + bodyH * 0.58],
   ]
-  addCarProfileExtrude(inner, sideWinPts, carW * 0.825, carW * 0.01, bodyH * 0.012, 'z', p.glass)
+  addCarProfileExtrude(inner, sideWinPts, carW * 0.825, carW * 0.01, bodyH * 0.012, 'z', autoGlass)
   // Gloss-black B-pillar divider bar on side glass
   addBox(inner, carW * 0.84, bodyH * 0.27, carL * 0.024, 0, sillY + bodyH * 0.72, -carL * 0.04, p.plasticDark)
 
@@ -284,21 +285,22 @@ const buildCamaro1967: SlugBuilderFn = (w, h, d, p) => {
   ]
   addCarProfileExtrude(inner, cabinPts, carW * 0.78, carW * 0.045, bodyH * 0.03, 'x', p.paintBlue)
 
-  // Clean proud windshield + rear fastback glass + side windows (zero Z-fighting!)
+  // Clean proud dark smoked automotive windshield + rear fastback glass + side windows (zero Z-fighting!)
+  const camaroGlass = p.custom(0x1b2636, 0.1, 0.24)
   const glassPts: ReadonlyArray<readonly [number, number]> = [
     [-carL * 0.325, sillY + bodyH * 0.58],
     [-carL * 0.215, sillY + bodyH * 0.91],
     [carL * 0.015, sillY + bodyH * 0.93],
     [carL * 0.138, sillY + bodyH * 0.59],
   ]
-  addCarProfileExtrude(inner, glassPts, carW * 0.72, carW * 0.012, bodyH * 0.015, 'x', p.glass)
+  addCarProfileExtrude(inner, glassPts, carW * 0.72, carW * 0.012, bodyH * 0.015, 'x', camaroGlass)
   const sideWinPts: ReadonlyArray<readonly [number, number]> = [
     [-carL * 0.25, sillY + bodyH * 0.62],
     [-carL * 0.17, sillY + bodyH * 0.89],
     [-carL * 0.01, sillY + bodyH * 0.9],
     [carL * 0.09, sillY + bodyH * 0.62],
   ]
-  addCarProfileExtrude(inner, sideWinPts, carW * 0.805, carW * 0.008, bodyH * 0.01, 'x', p.glass)
+  addCarProfileExtrude(inner, sideWinPts, carW * 0.805, carW * 0.008, bodyH * 0.01, 'x', camaroGlass)
 
   // Raised cowl power-bulge hood + twin proud white racing stripes (+0.012m clearance)
   addBox(inner, carL * 0.3, bodyH * 0.065, carW * 0.44, carL * 0.28, sillY + bodyH * 0.615, 0, p.paintBlue)

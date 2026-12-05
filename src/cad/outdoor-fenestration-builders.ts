@@ -581,29 +581,50 @@ const buildWindowRectangle: SlugBuilderFn = (w, h, d, p) => {
 const buildWindowRound: SlugBuilderFn = (w, h, d, p) => {
   const g = new THREE.Group()
   const outerR = Math.min(w, h) * 0.5
-  const tubeR = outerR * 0.13
+  const casingW = outerR * 0.16
+  const sashW = outerR * 0.08
+  const glassR = outerR - casingW - sashW * 0.8
 
-  // Smooth 36-segment circular molded casing torus + inner wood sash ring (zero octagonal faceting)
-  const outerRing = new THREE.Mesh(new THREE.TorusGeometry(outerR - tubeR, tubeR, 16, 36), p.paintWhite)
-  outerRing.position.set(0, h * 0.5, 0)
-  g.add(outerRing)
-  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(outerR - tubeR * 2.05, tubeR * 0.52, 14, 36), p.woodLight)
-  innerRing.position.set(0, h * 0.5, 0)
-  g.add(innerRing)
+  // Helper for crisp flat-faced architectural circular casing/sash ring (not an inflated donut!)
+  const addFlatRing = (rOut: number, rIn: number, depth: number, mat: THREE.Material): void => {
+    const shape = new THREE.Shape()
+    shape.absarc(0, 0, rOut, 0, Math.PI * 2, false)
+    const hole = new THREE.Path()
+    hole.absarc(0, 0, Math.max(1e-3, rIn), 0, Math.PI * 2, true)
+    shape.holes.push(hole)
+    const bev = Math.min(0.008, (rOut - rIn) * 0.15, depth * 0.15)
+    const coreD = Math.max(1e-3, depth - bev * 2)
+    const geom = new THREE.ExtrudeGeometry(shape, {
+      depth: coreD,
+      bevelEnabled: bev > 1e-4,
+      bevelThickness: bev,
+      bevelSize: bev,
+      bevelSegments: 2,
+      curveSegments: 36,
+    })
+    geom.translate(0, 0, -coreD / 2)
+    const mesh = new THREE.Mesh(geom, mat)
+    mesh.position.set(0, h * 0.5, 0)
+    g.add(mesh)
+  }
+
+  // Flat-faced outer molded white architectural casing + recessed inner wood sash ring
+  addFlatRing(outerR, outerR - casingW, d * 0.92, p.paintWhite)
+  addFlatRing(outerR - casingW * 0.92, glassR, d * 0.58, p.woodLight)
 
   // Circular clear glass disc
-  addCyl(g, outerR - tubeR * 1.9, outerR - tubeR * 1.9, d * 0.18, 0, h * 0.5, 0, p.glass, 32, [
+  addCyl(g, glassR * 1.02, glassR * 1.02, d * 0.14, 0, h * 0.5, 0, p.glass, 36, [
     Math.PI / 2,
     0,
     0,
   ])
 
-  // Cruciform architectural muntin crossbars + center boss
-  const barLen = (outerR - tubeR * 1.8) * 2
-  const barT = tubeR * 0.4
-  addBox(g, barLen, barT, d * 0.36, 0, h * 0.5, 0, p.paintWhite)
-  addBox(g, barT, barLen, d * 0.36, 0, h * 0.5, 0, p.paintWhite)
-  addCyl(g, barT * 1.05, barT * 1.05, d * 0.42, 0, h * 0.5, 0, p.paintWhite, 16, [Math.PI / 2, 0, 0])
+  // Crisp flat cruciform architectural muntin crossbars + center boss
+  const barLen = glassR * 2.02
+  const barT = Math.max(0.018, outerR * 0.055)
+  addBox(g, barLen, barT, d * 0.34, 0, h * 0.5, 0, p.paintWhite)
+  addBox(g, barT, barLen, d * 0.34, 0, h * 0.5, 0, p.paintWhite)
+  addCyl(g, barT * 0.9, barT * 0.9, d * 0.38, 0, h * 0.5, 0, p.paintWhite, 16, [Math.PI / 2, 0, 0])
 
   return normalizeAndGroundGroup(g, w, h, d)
 }
