@@ -88,7 +88,10 @@ export function buildMitItemCad(slugOrId: string, options: MitCadBuildOptions = 
   const d = clampDim(options.depthM, spec?.dimensions[2] ?? 0.8)
   const palette = createMitMaterialPalette(options.accentHex)
 
-  const isCanopyOverhang = CANOPY_OVERHANG_SLUGS.has(slug) && options.widthM === undefined && options.depthM === undefined
+  const hasCustomFootprint =
+    (options.widthM !== undefined && (!spec || Math.abs(options.widthM - spec.dimensions[0]) > 1e-3)) ||
+    (options.depthM !== undefined && (!spec || Math.abs(options.depthM - spec.dimensions[2]) > 1e-3))
+  const isCanopyOverhang = CANOPY_OVERHANG_SLUGS.has(slug) && !hasCustomFootprint
   const buildW = isCanopyOverhang ? Math.max(w, h * 0.62) : w
   const buildD = isCanopyOverhang ? Math.max(d, h * 0.62) : d
 
@@ -160,7 +163,7 @@ export function renderIsometricPreviewRgba(
   group: THREE.Group,
   outSize = 256,
 ): { width: number; height: number; rgba: Uint8ClampedArray } {
-  const safeOut = Math.min(1024, Math.max(32, Math.round(outSize)))
+  const safeOut = Number.isFinite(outSize) ? Math.min(1024, Math.max(32, Math.round(outSize))) : 256
   const ss = 2
   const W = safeOut * ss
   const H = safeOut * ss
@@ -295,6 +298,13 @@ export function renderIsometricPreviewRgba(
       const p0 = project(v0)
       const p1 = project(v1)
       const p2 = project(v2)
+      if (
+        !Number.isFinite(p0[0]) || !Number.isFinite(p0[1]) || !Number.isFinite(p0[2]) ||
+        !Number.isFinite(p1[0]) || !Number.isFinite(p1[1]) || !Number.isFinite(p1[2]) ||
+        !Number.isFinite(p2[0]) || !Number.isFinite(p2[1]) || !Number.isFinite(p2[2])
+      ) {
+        continue
+      }
 
       if (p0[0] < minX) minX = p0[0]
       if (p1[0] < minX) minX = p1[0]
@@ -334,6 +344,12 @@ export function renderIsometricPreviewRgba(
     }
   })
 
+  if (!Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minY) || !Number.isFinite(maxY)) {
+    minX = -0.5
+    maxX = 0.5
+    minY = -0.5
+    maxY = 0.5
+  }
   const spanX = Math.max(maxX - minX, maxDim * 0.2)
   const spanY = Math.max(maxY - minY, maxDim * 0.2)
   const scale = Math.min((W * 0.78) / spanX, (H * 0.75) / spanY)
@@ -372,7 +388,7 @@ export function renderIsometricPreviewRgba(
 
         const z = w0 * tri.z0 + w1 * tri.z1 + w2 * tri.z2
         const zi = py * W + px
-        if (z <= zBuf[zi]! - 1e-5) continue
+        if (isTrans ? z <= zBuf[zi]! + 1e-5 : z <= zBuf[zi]!) continue
         const ci = zi * 4
         if (isTrans) {
           const a = tri.alpha
@@ -518,6 +534,13 @@ export function renderIsometricPreviewSvg(
       const p0 = project(v0)
       const p1 = project(v1)
       const p2 = project(v2)
+      if (
+        !Number.isFinite(p0[0]) || !Number.isFinite(p0[1]) || !Number.isFinite(p0[2]) ||
+        !Number.isFinite(p1[0]) || !Number.isFinite(p1[1]) || !Number.isFinite(p1[2]) ||
+        !Number.isFinite(p2[0]) || !Number.isFinite(p2[1]) || !Number.isFinite(p2[2])
+      ) {
+        continue
+      }
 
       if (p0[0] < minX) minX = p0[0]
       if (p1[0] < minX) minX = p1[0]
@@ -555,6 +578,12 @@ export function renderIsometricPreviewSvg(
     }
   })
 
+  if (!Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minY) || !Number.isFinite(maxY)) {
+    minX = -0.5
+    maxX = 0.5
+    minY = -0.5
+    maxY = 0.5
+  }
   const spanX = Math.max(maxX - minX, maxDim * 0.2)
   const spanY = Math.max(maxY - minY, maxDim * 0.2)
   const scale = Math.min(200 / spanX, 194 / spanY)

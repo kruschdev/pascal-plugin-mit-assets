@@ -94,12 +94,14 @@ function addCarProfileExtrude(
   }
   shape.closePath()
 
-  const coreW = Math.max(0.04, width - bevelThickness * 2)
+  const safeBevelT = Math.min(bevelThickness, width * 0.35)
+  const safeBevelS = Math.min(bevelSize, width * 0.25)
+  const coreW = Math.max(1e-3, width - safeBevelT * 2)
   const geom = new THREE.ExtrudeGeometry(shape, {
     depth: coreW,
-    bevelEnabled: bevelThickness > 0 && bevelSize > 0,
-    bevelThickness,
-    bevelSize,
+    bevelEnabled: safeBevelT > 1e-4 && safeBevelS > 1e-4,
+    bevelThickness: safeBevelT,
+    bevelSize: safeBevelS,
     bevelSegments: 3,
     curveSegments: 8,
   })

@@ -3,7 +3,13 @@ import * as THREE from 'three'
 import { mitAssetsAgentOperations } from '../agent-operations'
 import { auditSceneMitProvenance } from '../audit'
 import { buildMitAssetsBom } from '../bom'
-import { buildMitItemCad, normalizeAndGroundGroup, renderFloorPlanSvg } from '../cad/index'
+import {
+  buildMitItemCad,
+  normalizeAndGroundGroup,
+  renderFloorPlanSvg,
+  renderIsometricPreviewRgba,
+  renderIsometricPreviewSvg,
+} from '../cad/index'
 import { MIT_ITEM_SPECS, MIT_MATERIAL_SPECS } from '../manifest'
 import {
   clampByte,
@@ -429,5 +435,67 @@ describe('Phase 1-3 /audit-fix Regressions', () => {
         expect(Math.abs(mb.min.z)).toBeLessThanOrEqual(maxR)
       }
     })
+  })
+
+  it('Round 4 Carbon Audit: NaN/empty rasterizer guards, tiny custom ExtrudeGeometry clamps, explicit canopy dims, unit normals, and seeded leather', () => {
+    // 1. NaN outSize and empty groups never throw or emit NaN
+    const emptyRgba = renderIsometricPreviewRgba(new THREE.Group(), Number.NaN)
+    expect(emptyRgba.width).toBe(256)
+    expect(emptyRgba.height).toBe(256)
+    expect(emptyRgba.rgba.length).toBe(256 * 256 * 4)
+    const emptySvg = renderIsometricPreviewSvg(new THREE.Group(), 'Empty', 'prop')
+    expect(emptySvg).toContain('<svg')
+    expect(emptySvg).not.toContain('NaN')
+
+    // 2. Minimum custom dimensions (0.04 x 0.04 x 0.02) on ExtrudeGeometry/Shape.holes builders stay finite & grounded
+    for (const slug of ['bathtub', 'tub', 'iron', 'tesla', '1967-chevrolet-camaro-moa24wsf']) {
+      const tiny = buildMitItemCad(slug, { widthM: 0.04, heightM: 0.04, depthM: 0.02 })
+      const tb = new THREE.Box3().setFromObject(tiny)
+      const ts = new THREE.Vector3()
+      tb.getSize(ts)
+      expect(Number.isFinite(tb.min.y)).toBe(true)
+      expect(Math.abs(tb.min.y)).toBeLessThan(0.005)
+      expect(ts.x).toBeGreaterThan(0.01)
+      expect(ts.y).toBeGreaterThan(0.01)
+      expect(ts.z).toBeGreaterThan(0.01)
+    }
+
+    // 3. Explicit default catalog footprint on CANOPY_OVERHANG_SLUGS still preserves natural canopy overhang
+    const treeSpec = MIT_ITEM_SPECS.find((s) => s.slug === 'tree')!
+    const treeExplicit = buildMitItemCad('tree', {
+      widthM: treeSpec.dimensions[0],
+      heightM: treeSpec.dimensions[1],
+      depthM: treeSpec.dimensions[2],
+    })
+    const treeSize = new THREE.Vector3()
+    new THREE.Box3().setFromObject(treeExplicit).getSize(treeSize)
+    expect(treeSize.x).toBeGreaterThan(1.5)
+    expect(Math.abs(treeSize.y - treeSpec.dimensions[1])).toBeLessThan(0.02)
+
+    // 4. All 155 built CAD items have strictly unit-length finite vertex normals (zero GLTFExporter warnings)
+    for (const spec of MIT_ITEM_SPECS) {
+      const g = buildMitItemCad(spec.slug)
+      g.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) {
+          const nrm = (o as THREE.Mesh).geometry.getAttribute('normal')
+          if (!nrm) return
+          for (let i = 0; i < nrm.count; i++) {
+            const len = Math.hypot(nrm.getX(i), nrm.getY(i), nrm.getZ(i))
+            expect(Math.abs(len - 1)).toBeLessThan(0.01)
+          }
+        }
+      })
+    }
+
+    // 5. Leather pattern respects material seed (calf_leather vs black_leather height/normal maps differ)
+    const calf = MIT_MATERIAL_SPECS.find((m) => m.id === 'leather/calf_leather')!
+    const blk = MIT_MATERIAL_SPECS.find((m) => m.id === 'leather/black_leather')!
+    const calfMaps = synthesizeMaterialPack(calf, 64)
+    const blkMaps = synthesizeMaterialPack(blk, 64)
+    let normalDiffs = 0
+    for (let i = 0; i < calfMaps.normal.length; i += 4) {
+      if (calfMaps.normal[i] !== blkMaps.normal[i]) normalDiffs += 1
+    }
+    expect(normalDiffs).toBeGreaterThan(500)
   })
 })

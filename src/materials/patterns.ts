@@ -442,7 +442,7 @@ function evalBoucle(u: number, v: number, ctx: EvalContext, out: PixelSample): v
 
 function evalLeather(u: number, v: number, ctx: EvalContext, out: PixelSample): void {
   // Fine full-grain aniline leather: high-frequency micro-pebble texture driven mostly by Normal + Roughness
-  const hideSupple = periodicDomainWarpFbm2D(u, v, 4, 4, 3, (ctx.seed + 19) >>> 0, 0.14)
+  const hideSupple = periodicDomainWarpFbm2D(u, v, 4, 4, 3, 0.14, (ctx.seed + 19) >>> 0)
   const uw = u + (hideSupple - 0.5) * 0.012
   const vw = v + (periodicFbm2D(u, v, 6, 6, 2, (ctx.seed + 43) >>> 0, 0.5) - 0.5) * 0.012
 

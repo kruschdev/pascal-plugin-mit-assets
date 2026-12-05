@@ -1078,11 +1078,12 @@ const buildIron: SlugBuilderFn = (w, h, d, p) => {
     mat: THREE.Material,
     bevel = 0.004,
   ): void => {
+    const safeBevel = Math.min(bevel, len * 0.06, wid * 0.08, thick * 0.35)
     const geom = new THREE.ExtrudeGeometry(makeIronPlanform(len, wid), {
       depth: thick,
-      bevelEnabled: bevel > 0,
-      bevelThickness: bevel,
-      bevelSize: bevel,
+      bevelEnabled: safeBevel > 1e-4,
+      bevelThickness: safeBevel,
+      bevelSize: safeBevel,
       bevelSegments: 2,
       curveSegments: 16,
     })

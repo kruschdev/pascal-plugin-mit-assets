@@ -96,17 +96,20 @@ function addHollowRoundedWall(
   }
 
   const shape = mkRoundedPts(outerW, outerD, outerR)
-  const iw = Math.max(0.08, outerW - wallT * 2)
-  const id = Math.max(0.08, outerD - wallT * 2)
-  const ir = Math.max(0.02, outerR - wallT * 0.8)
+  const effWallT = Math.min(wallT, outerW * 0.28, outerD * 0.28)
+  const bevelSz = Math.min(0.012, effWallT * 0.15)
+  const bevelTh = Math.min(0.016, wallH * 0.04)
+  const iw = Math.max(1e-3, outerW - effWallT * 2)
+  const id = Math.max(1e-3, outerD - effWallT * 2)
+  const ir = Math.max(1e-4, Math.min(outerR - effWallT * 0.8, iw * 0.45, id * 0.45))
   const hole = new THREE.Path(mkRoundedPts(iw, id, ir).getPoints(24).reverse())
   shape.holes.push(hole)
 
   const geom = new THREE.ExtrudeGeometry(shape, {
     depth: wallH,
-    bevelEnabled: true,
-    bevelThickness: Math.min(0.016, wallH * 0.04),
-    bevelSize: Math.min(0.012, wallT * 0.15),
+    bevelEnabled: bevelSz > 1e-4 && bevelTh > 1e-4,
+    bevelThickness: bevelTh,
+    bevelSize: bevelSz,
     bevelSegments: 2,
     curveSegments: 16,
   })

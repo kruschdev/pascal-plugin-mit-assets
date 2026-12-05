@@ -458,6 +458,18 @@ export const FURNITURE_BUILDERS: Record<string, SlugBuilderFn> = {
       pos.setXYZ(i, vx * rx * radialScale, Math.max(0, yOut), (vz * radialScale + backLeanZ) * rz)
     }
     geo.computeVertexNormals()
+    const nrm = geo.attributes.normal!
+    for (let i = 0; i < nrm.count; i++) {
+      const nx = nrm.getX(i)
+      const ny = nrm.getY(i)
+      const nz = nrm.getZ(i)
+      const len = Math.hypot(nx, ny, nz)
+      if (!Number.isFinite(len) || len < 1e-6) {
+        nrm.setXYZ(i, 0, -1, 0)
+      } else if (Math.abs(len - 1) > 1e-4) {
+        nrm.setXYZ(i, nx / len, ny / len, nz / len)
+      }
+    }
     const body = new THREE.Mesh(geo, p.fabricAccent)
     g.add(body)
     // Stitched top carry handle loop, snug piped welt & tucked anti-slip floor pad
