@@ -115,8 +115,10 @@ describe('Real-World SKU Crosswalk & pascal-bom/1.1 Pricing Integration', () => 
 
     const fragment = buildMitAssetsPascalBom(nodes)
     expect(fragment.schemaVersion).toBe('pascal-bom/1.1')
-    expect(fragment.plugin).toBe('pascal-plugin-mit-assets')
+    expect(fragment.plugin).toBe('custom')
     expect(fragment.lines.length).toBe(3)
+    expect(fragment.lines[0]?.cost.quantity).toBeGreaterThan(0)
+    expect(fragment.lines[0]?.classification.csiMasterFormat).toMatch(/^\d{2} \d{2} \d{2}$/)
 
     const csv = formatMitAssetsBomCsv(bom)
     expect(csv).toContain('CSI Division,Trade,SKU,Catalog SKU')

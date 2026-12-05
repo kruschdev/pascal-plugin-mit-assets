@@ -60,41 +60,148 @@ export interface MitAssetsBomResult {
 }
 
 /**
- * Structural match for `@kruschdev/pascal-mep-kernel/bom`'s `PascalBomFragment` (`pascal-bom/1.1`),
+ * Canonical `pascal-bom/1.1` `PascalBomLine` & `PascalBomFragment` shapes matching
+ * `@kruschdev/pascal-mep-kernel/bom` (`mergePascalBoms()` + `assertValidPascalBomDocument()`),
  * keeping `@kruschdev/pascal-plugin-mit-assets` standalone with zero mandatory workspace deps.
  */
+export type MitBomUnit =
+  | 'ea'
+  | 'lf'
+  | 'sf'
+  | 'sy'
+  | 'cy'
+  | 'cf'
+  | 'lb'
+  | 'gal'
+  | 'box'
+  | 'bag'
+  | 'roll'
+  | 'stick'
+  | 'sheet'
+  | 'panel'
+  | 'bundle'
+  | 'sq'
+  | 'coil'
+  | 'ls'
+  | 'hr'
+
 export interface MitPascalBomFragmentLine {
-  readonly sourcePlugin: 'pascal-plugin-mit-assets'
-  readonly trade: string
-  readonly category: string
-  readonly retailCategory: string
-  readonly costScope: 'finish-sku'
-  readonly sku: string
-  readonly name: string
-  readonly manufacturer: string
-  readonly series: string
-  readonly csiMasterFormat: string
-  readonly quantity: number
-  readonly unit: string
-  readonly unitMaterialUsd: number
-  readonly extendedMaterialUsd: number
-  readonly nodeIds: readonly string[]
-  readonly rooms: readonly string[]
+  readonly lineId: string
+  readonly classification: {
+    readonly csiMasterFormat: string
+    readonly csiDivision: string
+    readonly csiDivisionTitle: string
+    readonly uniFormat: string
+    readonly trade: MitBomTrade
+    readonly category: string
+    readonly retailCategory?: string
+  }
+  readonly identity: {
+    readonly sku: string
+    readonly name: string
+    readonly manufacturer?: string
+    readonly series?: string
+    readonly cadSlug?: string
+  }
+  readonly cost: {
+    readonly quantity: number
+    readonly wastePct: number
+    readonly unit: MitBomUnit
+    readonly unitLabel?: string
+    readonly unitMaterialUsd: number
+    readonly extendedMaterialUsd: number
+    readonly laborHoursPerUnit: number
+    readonly extendedLaborHours: number
+    readonly laborRateUsd: number
+    readonly extendedLaborUsd: number
+    readonly unitEquipmentUsd: number
+    readonly extendedEquipmentUsd: number
+    readonly extendedTotalUsd: number
+  }
+  readonly provenance: {
+    readonly sourcePlugin: 'custom'
+    readonly costScope: 'finish-sku'
+    readonly nodeIds: readonly string[]
+    readonly levels: readonly string[]
+    readonly rooms: readonly string[]
+  }
+  readonly partRef: {
+    readonly canonicalPartId: string
+    readonly ontologyConcept: string
+  }
 }
 
 export interface MitPascalBomFragment {
   readonly schemaVersion: 'pascal-bom/1.1'
-  readonly plugin: 'pascal-plugin-mit-assets'
+  readonly plugin: 'custom'
   readonly pluginVersion: '0.1.0'
   readonly laborIncluded: false
   readonly lines: readonly MitPascalBomFragmentLine[]
   readonly diagnostics: readonly {
     readonly severity: 'warning'
-    readonly code: string
-    readonly plugin: 'pascal-plugin-mit-assets'
+    readonly code: 'UNKNOWN_SKU_NODE'
+    readonly plugin: 'custom'
     readonly message: string
     readonly nodeIds: readonly string[]
   }[]
+}
+
+const CSI_TITLES: Readonly<Record<string, string>> = {
+  '03': 'Concrete',
+  '04': 'Masonry',
+  '05': 'Metals',
+  '06': 'Wood, Plastics, and Composites',
+  '07': 'Thermal and Moisture Protection',
+  '08': 'Openings',
+  '09': 'Finishes',
+  '10': 'Specialties',
+  '11': 'Equipment',
+  '12': 'Furnishings',
+  '21': 'Fire Suppression',
+  '22': 'Plumbing',
+  '23': 'Heating, Ventilating, and Air Conditioning (HVAC)',
+  '26': 'Electrical',
+  '27': 'Communications',
+  '28': 'Electronic Safety and Security',
+  '32': 'Exterior Improvements',
+}
+
+const CSI_UNIFORMAT: Readonly<Record<string, string>> = {
+  '03': 'A1010',
+  '04': 'B2010',
+  '05': 'B1010',
+  '06': 'B1010',
+  '07': 'B3010',
+  '08': 'B2020',
+  '09': 'C3010',
+  '10': 'C1030',
+  '11': 'E1090',
+  '12': 'E2010',
+  '21': 'D4010',
+  '22': 'D2010',
+  '23': 'D3040',
+  '26': 'D5020',
+  '27': 'D5030',
+  '28': 'D5030',
+  '32': 'G2040',
+}
+
+function normalizeUnit(raw: string): { unit: MitBomUnit; unitLabel?: string } {
+  const lower = raw.trim().toLowerCase()
+  if (lower === 'ea' || lower === 'pc' || lower === 'pcs' || lower === 'unit') return { unit: 'ea' }
+  if (lower === 'sf' || lower === 'sqft' || lower === 'sq ft') return { unit: 'sf' }
+  if (lower === 'sq' || lower === 'square') return { unit: 'sq' }
+  if (lower === 'box' || lower === 'case') return { unit: 'box' }
+  if (lower === 'bundle') return { unit: 'bundle' }
+  if (lower === 'sheet') return { unit: 'sheet' }
+  if (lower === 'panel') return { unit: 'panel' }
+  if (lower === 'lf') return { unit: 'lf' }
+  if (lower === 'sy') return { unit: 'sy' }
+  if (lower === 'cy') return { unit: 'cy' }
+  if (lower === 'gal') return { unit: 'gal' }
+  if (lower === 'bag') return { unit: 'bag' }
+  if (lower === 'roll') return { unit: 'roll' }
+  return { unit: 'ea', unitLabel: raw }
 }
 
 const SUPABASE_SLUG_RE = /supabase\.co\/storage\/v1\/object\/public\/items\/system\/([^/]+)\//i
@@ -294,34 +401,67 @@ export function buildMitAssetsBom(
 export function toMitAssetsPascalBom(bom: MitAssetsBomResult): MitPascalBomFragment {
   return {
     schemaVersion: 'pascal-bom/1.1',
-    plugin: 'pascal-plugin-mit-assets',
+    plugin: 'custom',
     pluginVersion: '0.1.0',
     laborIncluded: false,
-    lines: bom.lines.map((line) => ({
-      sourcePlugin: 'pascal-plugin-mit-assets',
-      trade: line.trade,
-      category: line.retailCategory || line.trade,
-      retailCategory: line.retailCategory,
-      costScope: 'finish-sku',
-      sku: line.sku,
-      name: line.name,
-      manufacturer: line.manufacturer,
-      series: line.series,
-      csiMasterFormat: line.csiDivision,
-      quantity: line.quantity,
-      unit: line.unitOfMeasure,
-      unitMaterialUsd: line.unitPriceUsd,
-      extendedMaterialUsd: line.extendedUsd,
-      nodeIds: line.nodeIds,
-      rooms: [],
-    })),
+    lines: bom.lines.map((line) => {
+      const csiCompact = line.csiDivision.replace(/\s+/g, '')
+      const csiDiv2 = csiCompact.slice(0, 2) || '12'
+      const skuUpper = line.sku.trim().toUpperCase()
+      const { unit, unitLabel } = normalizeUnit(line.unitOfMeasure)
+      return {
+        lineId: `custom:finish-sku:${skuUpper}:${csiCompact}`,
+        classification: {
+          csiMasterFormat: line.csiDivision,
+          csiDivision: csiDiv2,
+          csiDivisionTitle: CSI_TITLES[csiDiv2] ?? 'Furnishings',
+          uniFormat: CSI_UNIFORMAT[csiDiv2] ?? 'E2010',
+          trade: line.trade,
+          category: line.retailCategory || line.trade,
+          retailCategory: line.retailCategory,
+        },
+        identity: {
+          sku: line.sku,
+          name: line.name,
+          ...(line.manufacturer ? { manufacturer: line.manufacturer } : {}),
+          ...(line.series ? { series: line.series } : {}),
+          cadSlug: line.slug,
+        },
+        cost: {
+          quantity: line.quantity,
+          wastePct: 0,
+          unit,
+          ...(unitLabel ? { unitLabel } : {}),
+          unitMaterialUsd: line.unitPriceUsd,
+          extendedMaterialUsd: line.extendedUsd,
+          laborHoursPerUnit: 0,
+          extendedLaborHours: 0,
+          laborRateUsd: 0,
+          extendedLaborUsd: 0,
+          unitEquipmentUsd: 0,
+          extendedEquipmentUsd: 0,
+          extendedTotalUsd: line.extendedUsd,
+        },
+        provenance: {
+          sourcePlugin: 'custom',
+          costScope: 'finish-sku',
+          nodeIds: [...line.nodeIds],
+          levels: [],
+          rooms: [],
+        },
+        partRef: {
+          canonicalPartId: `part:${csiCompact}:${skuUpper}`,
+          ontologyConcept: `concept:csi:${csiCompact}`,
+        },
+      }
+    }),
     diagnostics:
       bom.unpricedNodeIds.length > 0
         ? [
             {
               severity: 'warning',
-              code: 'UNPRICED_MIT_ITEM',
-              plugin: 'pascal-plugin-mit-assets',
+              code: 'UNKNOWN_SKU_NODE',
+              plugin: 'custom',
               message: `${bom.unpricedNodeIds.length} node(s) could not be matched to a real-world SKU.`,
               nodeIds: bom.unpricedNodeIds,
             },
