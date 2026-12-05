@@ -35,31 +35,39 @@ const hdriPath = path.join(outDir, MIT_HDRI_SPEC.path.replace(/^\/+/, ''))
 if (!fs.existsSync(hdriPath)) {
   fail(`Missing HDRI: ${hdriPath}`)
 } else {
-  const buf = fs.readFileSync(hdriPath)
-  const loader = new HDRLoader()
-  const parsed = loader.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength))
-  if (parsed.width !== MIT_HDRI_SPEC.width || parsed.height !== MIT_HDRI_SPEC.height) {
-    fail(`HDRI size mismatch: got ${parsed.width}x${parsed.height}`)
-  } else {
-    console.log(`[OK] HDRI parsed by Three.js HDRLoader (${parsed.width}x${parsed.height})`)
+  try {
+    const buf = fs.readFileSync(hdriPath)
+    const loader = new HDRLoader()
+    const parsed = loader.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength))
+    if (parsed.width !== MIT_HDRI_SPEC.width || parsed.height !== MIT_HDRI_SPEC.height) {
+      fail(`HDRI size mismatch: got ${parsed.width}x${parsed.height}`)
+    } else {
+      console.log(`[OK] HDRI parsed by Three.js HDRLoader (${parsed.width}x${parsed.height})`)
+    }
+  } catch (e) {
+    fail(`HDRLoader failed on ${hdriPath}: ${String(e)}`)
   }
 }
 
 // 2. Verify all 38 MP3s via ffmpeg null decode
-const ffmpegBin =
-  Bun.which('ffmpeg') ?? path.join(process.env.HOME ?? '', '.local', 'bin', 'ffmpeg')
+const localFfmpeg = path.join(process.env.HOME ?? '', '.local', 'bin', 'ffmpeg')
+const ffmpegBin = Bun.which('ffmpeg') ?? (fs.existsSync(localFfmpeg) ? localFfmpeg : null)
 let mp3Ok = 0
-for (const cue of MIT_SFX_SPECS) {
-  const p = path.join(outDir, cue.path.replace(/^\/+/, ''))
-  if (!fs.existsSync(p) || fs.statSync(p).size < 256) {
-    fail(`Missing/tiny MP3: ${cue.path}`)
-    continue
-  }
-  const proc = Bun.spawnSync([ffmpegBin, '-v', 'error', '-i', p, '-f', 'null', '-'])
-  if (proc.exitCode !== 0) {
-    fail(`Corrupt MP3 ${cue.path}: ${proc.stderr.toString()}`)
-  } else {
-    mp3Ok += 1
+if (!ffmpegBin) {
+  fail('ffmpeg binary not found on PATH or ~/.local/bin/ffmpeg; cannot verify SFX MP3 decode.')
+} else {
+  for (const cue of MIT_SFX_SPECS) {
+    const p = path.join(outDir, cue.path.replace(/^\/+/, ''))
+    if (!fs.existsSync(p) || fs.statSync(p).size < 256) {
+      fail(`Missing/tiny MP3: ${cue.path}`)
+      continue
+    }
+    const proc = Bun.spawnSync([ffmpegBin, '-v', 'error', '-i', p, '-f', 'null', '-'])
+    if (proc.exitCode !== 0) {
+      fail(`Corrupt MP3 ${cue.path}: ${proc.stderr.toString()}`)
+    } else {
+      mp3Ok += 1
+    }
   }
 }
 console.log(`[OK] SFX MP3 decode verified: ${mp3Ok}/${MIT_SFX_SPECS.length}`)

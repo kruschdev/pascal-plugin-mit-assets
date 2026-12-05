@@ -43,6 +43,11 @@ function nextNodeId(prefix: string, nodes: Readonly<Record<string, unknown>>): s
   return `${prefix}_${i}`
 }
 
+function finiteRound3(v: unknown): number {
+  const n = Number(v)
+  return Number.isFinite(n) ? round3(n) : 0
+}
+
 function clampBounded(value: unknown, fallback: number, min: number, max: number): number {
   const raw = typeof value === 'number' && Number.isFinite(value) ? value : fallback
   return round3(Math.min(max, Math.max(min, raw)))
@@ -130,13 +135,12 @@ export const mitAssetsAgentOperations: AgentOperations = {
     const pos =
       Array.isArray(raw.position) && raw.position.length === 3
         ? [
-            round3(Number(raw.position[0]) || 0),
-            round3(Number(raw.position[1]) || 0),
-            round3(Number(raw.position[2]) || 0),
+            finiteRound3(raw.position[0]),
+            finiteRound3(raw.position[1]),
+            finiteRound3(raw.position[2]),
           ]
         : [0, 0, 0]
-    const rotation =
-      typeof raw.rotation === 'number' && Number.isFinite(raw.rotation) ? round3(raw.rotation) : 0
+    const rotation = finiteRound3(raw.rotation)
     const widthM = clampBounded(raw.widthM, spec.dimensions[0], 0.04, 20)
     const heightM = clampBounded(raw.heightM, spec.dimensions[1], 0.01, 20)
     const depthM = clampBounded(raw.depthM, spec.dimensions[2], 0.02, 20)
@@ -206,27 +210,26 @@ export const mitAssetsAgentOperations: AgentOperations = {
     }
 
     const create: Array<{ node: AnyNode; parentId?: string }> = []
+    const update: Array<{ id: string; data: Partial<AnyNode> }> = []
     const del: string[] = []
     const converted: Array<{ oldId: string; newId: string; slug: string }> = []
+    const oldToNewId = new Map<string, string>()
     const simulated: Record<string, unknown> = { ...nodeMap }
 
     for (const finding of replaceable) {
       const existing = nodeMap[finding.nodeId] as Record<string, unknown> | undefined
       const spec = finding.matchedSlug ? getMitItemSpec(finding.matchedSlug) : undefined
       if (!existing || !spec) continue
-      const parentId = typeof existing.parentId === 'string' ? existing.parentId : undefined
-      if (!parentId) continue
+      const parentId = typeof existing.parentId === 'string' ? existing.parentId : null
 
       const pos =
         Array.isArray(existing.position) && existing.position.length === 3
-          ? existing.position.map((v) => round3(Number(v) || 0))
+          ? existing.position.map((v) => finiteRound3(v))
           : [0, 0, 0]
       const rotY =
         Array.isArray(existing.rotation) && existing.rotation.length === 3
-          ? round3(Number(existing.rotation[1]) || 0)
-          : typeof existing.rotation === 'number' && Number.isFinite(existing.rotation)
-            ? round3(existing.rotation)
-            : 0
+          ? finiteRound3(existing.rotation[1])
+          : finiteRound3(existing.rotation)
 
       const assetObj =
         existing.asset && typeof existing.asset === 'object'
@@ -246,8 +249,24 @@ export const mitAssetsAgentOperations: AgentOperations = {
       const baseH = assetDims && Number.isFinite(assetDims[1]) && assetDims[1]! > 0 ? assetDims[1]! : spec.dimensions[1]
       const baseD = assetDims && Number.isFinite(assetDims[2]) && assetDims[2]! > 0 ? assetDims[2]! : spec.dimensions[2]
 
+      const preservedMetadata =
+        existing.metadata && typeof existing.metadata === 'object' && !Array.isArray(existing.metadata)
+          ? { ...(existing.metadata as Record<string, unknown>) }
+          : {}
+      const preservedQty =
+        typeof existing.quantity === 'number' && Number.isFinite(existing.quantity) && existing.quantity >= 1
+          ? Math.min(500, Math.round(existing.quantity))
+          : 1
+      const preservedPrice =
+        typeof existing.unitPriceOverrideUsd === 'number' &&
+        Number.isFinite(existing.unitPriceOverrideUsd) &&
+        existing.unitPriceOverrideUsd >= 0
+          ? existing.unitPriceOverrideUsd
+          : undefined
+
       const newId = nextNodeId('mititm', simulated)
       simulated[newId] = { id: newId }
+      oldToNewId.set(finding.nodeId, newId)
       const newNode = {
         object: 'node',
         id: newId,
@@ -256,7 +275,7 @@ export const mitAssetsAgentOperations: AgentOperations = {
           typeof existing.name === 'string' && existing.name.trim() ? existing.name : spec.name,
         parentId,
         visible: existing.visible !== false,
-        metadata: {},
+        metadata: preservedMetadata,
         slug: spec.slug,
         category: spec.category,
         position: pos,
@@ -265,17 +284,40 @@ export const mitAssetsAgentOperations: AgentOperations = {
         heightM: clampBounded(baseH * existingScale[1]!, spec.dimensions[1], 0.01, 20),
         depthM: clampBounded(baseD * existingScale[2]!, spec.dimensions[2], 0.02, 20),
         accentColor: '#5c7285',
-        quantity: 1,
+        quantity: preservedQty,
+        ...(preservedPrice !== undefined ? { unitPriceOverrideUsd: preservedPrice } : {}),
         license: 'MIT',
       } as unknown as AnyNode
 
-      create.push({ node: newNode, parentId })
+      create.push(parentId !== null ? { node: newNode, parentId } : { node: newNode })
       del.push(finding.nodeId)
       converted.push({ oldId: finding.nodeId, newId, slug: spec.slug })
     }
 
+    // Reparent any remaining scene nodes whose parentId was replaced, and fix replaced-child parentIds
+    for (const entry of create) {
+      const n = entry.node as unknown as { parentId: string | null }
+      if (n.parentId && oldToNewId.has(n.parentId)) {
+        const remapped = oldToNewId.get(n.parentId)!
+        n.parentId = remapped
+        entry.parentId = remapped
+      }
+    }
+    for (const [childId, rawChild] of Object.entries(nodeMap)) {
+      if (oldToNewId.has(childId) || !rawChild || typeof rawChild !== 'object') continue
+      const pId = (rawChild as { parentId?: unknown }).parentId
+      if (typeof pId === 'string' && oldToNewId.has(pId)) {
+        update.push({
+          id: childId,
+          data: { parentId: oldToNewId.get(pId)! } as Partial<AnyNode>,
+        })
+      }
+    }
+
     return {
-      changes: { create, delete: del },
+      ...(converted.length > 0
+        ? { changes: { create, ...(update.length > 0 ? { update } : {}), delete: del } }
+        : {}),
       result: {
         dryRun: false,
         convertedCount: converted.length,

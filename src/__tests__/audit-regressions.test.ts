@@ -2,8 +2,9 @@ import { describe, expect, it } from 'bun:test'
 import * as THREE from 'three'
 import { mitAssetsAgentOperations } from '../agent-operations'
 import { auditSceneMitProvenance } from '../audit'
+import { buildMitAssetsBom } from '../bom'
 import { buildMitItemCad, normalizeAndGroundGroup, renderFloorPlanSvg } from '../cad/index'
-import { MIT_MATERIAL_SPECS } from '../manifest'
+import { MIT_ITEM_SPECS, MIT_MATERIAL_SPECS } from '../manifest'
 import {
   clampByte,
   hexToRgb,
@@ -189,5 +190,131 @@ describe('Phase 1-3 /audit-fix Regressions', () => {
     expect(repNode.widthM).toBeCloseTo(2.4, 2)
     expect(repNode.heightM).toBeCloseTo(0.8, 2)
     expect(repNode.depthM).toBeCloseTo(1.1, 2)
+  })
+
+  it('Round 2: audits single-node clean src + unlicensed maps, non-Supabase URLs, normalMap slots, and non-self-referential default replacements', () => {
+    const base = 'https://CDN.example.com/mit'
+    const mixed = auditSceneMitProvenance(
+      {
+        combo_1: {
+          id: 'combo_1',
+          type: 'item',
+          asset: { src: 'https://cdn.example.com/mit/items/sofa/model.glb' },
+          maps: {
+            normalMap:
+              'https://editor.pascal.app/Material/wood/wood_parquet_14/wood_parquet_14_normal_512.ktx2?tok=1',
+          },
+        },
+        ext_1: {
+          id: 'ext_1',
+          type: 'item',
+          asset: { src: 'https://proprietary.example.com/custom-chair.glb' },
+        },
+        local_frag: {
+          id: 'local_frag',
+          type: 'item',
+          asset: { src: '/items/sofa/model.glb#lod0' },
+        },
+      },
+      base,
+    )
+    expect(mixed.commercialReady).toBe(false)
+    expect(mixed.mitCleanCount).toBe(1)
+    expect(mixed.replaceableCount).toBe(2)
+    expect(mixed.unmappedCount).toBe(1)
+    expect(mixed.findings.some((f) => f.nodeId === 'combo_1' && f.code === 'BUNDLED_UNLICENSED_MATERIAL')).toBe(true)
+    expect(mixed.findings.some((f) => f.nodeId === 'ext_1' && f.code === 'UNMAPPED_CUSTOM_URL')).toBe(true)
+
+    const defaultBaseAudit = auditSceneMitProvenance({
+      bundled_1: { id: 'bundled_1', type: 'item', asset: { src: '/items/sofa/model.glb' } },
+    })
+    expect(defaultBaseAudit.findings[0]?.mitReplacementUrl).toBe('procedural://mit-assets/sofa')
+  })
+
+  it('Round 2: sanitizes Infinity coords, reparents children, and preserves metadata/quantity/price/null parent on mit_replace_scene_items', () => {
+    const nodes = {
+      level_1: { id: 'level_1', type: 'level' },
+      table_1: {
+        id: 'table_1',
+        type: 'item',
+        name: 'Dining Table',
+        parentId: null,
+        position: [Number.POSITIVE_INFINITY, 0, Number.NEGATIVE_INFINITY],
+        rotation: [0, Number.POSITIVE_INFINITY, 0],
+        quantity: 3,
+        unitPriceOverrideUsd: 450,
+        metadata: { tag: 'T-01' },
+        asset: { src: '/items/dining-table/model.glb' },
+      },
+      lamp_child: {
+        id: 'lamp_child',
+        type: 'mit-assets:item',
+        parentId: 'table_1',
+        slug: 'table-lamp',
+      },
+    }
+
+    const placedInf = mitAssetsAgentOperations.mit_place_item!(
+      nodes as never,
+      { slug: 'sofa', position: [Number.POSITIVE_INFINITY, 1, Number.NEGATIVE_INFINITY], rotation: Number.POSITIVE_INFINITY } as never,
+      {} as never,
+    )
+    const placedParsed = MitAssetsItemNode.parse(placedInf.changes?.create?.[0]?.node)
+    expect(placedParsed.position).toEqual([0, 1, 0])
+    expect(placedParsed.rotation).toBe(0)
+
+    const rep = mitAssetsAgentOperations.mit_replace_scene_items!(nodes as never, { dryRun: false } as never, {} as never)
+    const created = MitAssetsItemNode.parse(rep.changes?.create?.[0]?.node)
+    expect(created.parentId).toBeNull()
+    expect(created.position).toEqual([0, 0, 0])
+    expect(created.rotation).toBe(0)
+    expect(created.quantity).toBe(3)
+    expect(created.unitPriceOverrideUsd).toBe(450)
+    expect(created.metadata).toEqual({ tag: 'T-01' })
+    expect(rep.changes?.update).toEqual([{ id: 'lamp_child', data: { parentId: created.id } }])
+  })
+
+  it('Round 2: hardens buildMitAssetsBom fractional quantities, #fragment URLs, unmapped src/materials, and all 155 specs schema clamping', () => {
+    const bom = buildMitAssetsBom(
+      {
+        frac_1: { id: 'frac_1', type: 'mit-assets:item', slug: 'sofa', quantity: 0.4 },
+        frag_1: { id: 'frag_1', type: 'item', asset: { src: '/items/toilet/model.glb#lod1' } },
+        unmapped_1: { id: 'unmapped_1', type: 'item', asset: { src: 'https://example.com/mystery.glb' } },
+      },
+      {
+        materialQuantities: {
+          'wood/wood_parquet_14': 0.004,
+          'unknown/pack': 10,
+        },
+      },
+    )
+    expect(bom.lines.find((l) => l.slug === 'sofa')?.quantity).toBe(1)
+    expect(bom.lines.find((l) => l.slug === 'toilet')?.quantity).toBe(1)
+    expect(bom.lines.some((l) => l.quantity === 0)).toBe(false)
+    expect(bom.unpricedNodeIds).toContain('unmapped_1')
+    expect(bom.unpricedNodeIds).toContain('material:unknown/pack')
+
+    for (const spec of MIT_ITEM_SPECS) {
+      const parsed = MitAssetsItemNode.parse({
+        object: 'node',
+        id: 'mititm_1',
+        type: 'mit-assets:item',
+        name: spec.name,
+        parentId: 'level_1',
+        visible: true,
+        metadata: {},
+        slug: spec.slug,
+        category: spec.category,
+        position: [0, 0, 0],
+        rotation: 0,
+        widthM: Math.min(20, Math.max(0.04, spec.dimensions[0])),
+        heightM: Math.min(20, Math.max(0.01, spec.dimensions[1])),
+        depthM: Math.min(20, Math.max(0.02, spec.dimensions[2])),
+        accentColor: '#5c7285',
+        quantity: 1,
+        license: 'MIT',
+      })
+      expect(parsed.slug).toBe(spec.slug)
+    }
   })
 })

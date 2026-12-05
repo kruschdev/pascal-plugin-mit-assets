@@ -53,14 +53,17 @@ export default function MitAssetsHostPanel() {
     )
   }, [query])
 
-  const placeItem = (slug: string) => {
-    const spec = MIT_ITEM_SPECS.find((s) => s.slug === slug)
-    if (!spec) return
-    const levelEntry = Object.entries(nodes).find(
+  const targetLevelId = useMemo(() => {
+    const entry = Object.entries(nodes).find(
       ([, n]) => n && typeof n === 'object' && (n as { type?: string }).type === 'level',
     )
-    if (!levelEntry) return
-    const levelId = levelEntry[0] as AnyNode['id']
+    return entry ? (entry[0] as AnyNode['id']) : null
+  }, [nodes])
+
+  const placeItem = (slug: string) => {
+    const spec = MIT_ITEM_SPECS.find((s) => s.slug === slug)
+    if (!spec || !targetLevelId) return
+    const levelId = targetLevelId
     let idx = 1
     while (Object.hasOwn(nodes, `mititm_${idx}`)) idx += 1
     const newNode = MitAssetsItemNode.parse({
@@ -134,10 +137,17 @@ export default function MitAssetsHostPanel() {
 
       <input
         type="text"
+        aria-label={`Filter ${tab}`}
         placeholder={`Filter ${tab}...`}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        style={{ padding: 6, borderRadius: 4, border: '1px solid #3f3f46', background: 'transparent' }}
+        style={{
+          padding: 6,
+          borderRadius: 4,
+          border: '1px solid #3f3f46',
+          background: 'transparent',
+          color: 'inherit',
+        }}
       />
 
       {tab === 'items' && (
@@ -164,97 +174,118 @@ export default function MitAssetsHostPanel() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 420, overflowY: 'auto' }}>
-            {filteredItems.map((item) => (
-              <div
-                key={item.slug}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '5px 8px',
-                  borderRadius: 4,
-                  border: '1px solid #27272a',
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 600 }}>{item.name}</div>
-                  <div style={{ fontSize: 10, opacity: 0.7 }}>
-                    {item.slug} · {item.dimensions.map((n) => n.toFixed(2)).join('×')}m
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => placeItem(item.slug)}
+            {filteredItems.length === 0 ? (
+              <div style={{ padding: 12, textAlign: 'center', opacity: 0.7 }}>
+                No matching MIT items.
+              </div>
+            ) : (
+              filteredItems.map((item) => (
+                <div
+                  key={item.slug}
                   style={{
-                    padding: '3px 8px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '5px 8px',
                     borderRadius: 4,
-                    border: 'none',
-                    background: '#16a34a',
-                    color: '#fff',
-                    cursor: 'pointer',
-                    fontSize: 11,
+                    border: '1px solid #27272a',
                   }}
                 >
-                  Place
-                </button>
-              </div>
-            ))}
+                  <div>
+                    <div style={{ fontWeight: 600 }}>{item.name}</div>
+                    <div style={{ fontSize: 10, opacity: 0.7 }}>
+                      {item.slug} · {item.dimensions.map((n) => n.toFixed(2)).join('×')}m
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!targetLevelId}
+                    title={targetLevelId ? `Place ${item.name}` : 'Add a level to the scene first'}
+                    onClick={() => placeItem(item.slug)}
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: 4,
+                      border: 'none',
+                      background: targetLevelId ? '#16a34a' : '#52525b',
+                      color: '#fff',
+                      cursor: targetLevelId ? 'pointer' : 'not-allowed',
+                      opacity: targetLevelId ? 1 : 0.65,
+                      fontSize: 11,
+                    }}
+                  >
+                    Place
+                  </button>
+                </div>
+              ))
+            )}
           </div>
         </>
       )}
 
       {tab === 'materials' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 440, overflowY: 'auto' }}>
-          {filteredMaterials.map((mat) => (
-            <div
-              key={mat.id}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '5px 8px',
-                borderRadius: 4,
-                border: '1px solid #27272a',
-              }}
-            >
-              <span
+          {filteredMaterials.length === 0 ? (
+            <div style={{ padding: 12, textAlign: 'center', opacity: 0.7 }}>
+              No matching MIT materials.
+            </div>
+          ) : (
+            filteredMaterials.map((mat) => (
+              <div
+                key={mat.id}
                 style={{
-                  width: 18,
-                  height: 18,
-                  borderRadius: 3,
-                  background: mat.previewColor,
-                  border: '1px solid #52525b',
-                  flexShrink: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '5px 8px',
+                  borderRadius: 4,
+                  border: '1px solid #27272a',
                 }}
-              />
-              <div>
-                <div style={{ fontWeight: 600 }}>{mat.id}</div>
-                <div style={{ fontSize: 10, opacity: 0.7 }}>
-                  {mat.pattern} · {mat.ktx2Files.length} KTX2 / {mat.webpFiles.length} WebP · MIT
+              >
+                <span
+                  style={{
+                    width: 18,
+                    height: 18,
+                    borderRadius: 3,
+                    background: mat.previewColor,
+                    border: '1px solid #52525b',
+                    flexShrink: 0,
+                  }}
+                />
+                <div>
+                  <div style={{ fontWeight: 600 }}>{mat.id}</div>
+                  <div style={{ fontSize: 10, opacity: 0.7 }}>
+                    {mat.pattern} · {mat.ktx2Files.length} KTX2 / {mat.webpFiles.length} WebP · MIT
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       )}
 
       {tab === 'sfx' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 440, overflowY: 'auto' }}>
-          {filteredSfx.map((sfx) => (
-            <div
-              key={sfx.id}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                padding: '4px 8px',
-                borderRadius: 4,
-                border: '1px solid #27272a',
-              }}
-            >
-              <span>{sfx.file}</span>
-              <span style={{ opacity: 0.7, fontSize: 10 }}>{sfx.group}{sfx.loop ? ' (loop)' : ''}</span>
+          {filteredSfx.length === 0 ? (
+            <div style={{ padding: 12, textAlign: 'center', opacity: 0.7 }}>
+              No matching MIT SFX cues.
             </div>
-          ))}
+          ) : (
+            filteredSfx.map((sfx) => (
+              <div
+                key={sfx.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  padding: '4px 8px',
+                  borderRadius: 4,
+                  border: '1px solid #27272a',
+                }}
+              >
+                <span>{sfx.file}</span>
+                <span style={{ opacity: 0.7, fontSize: 10 }}>{sfx.group}{sfx.loop ? ' (loop)' : ''}</span>
+              </div>
+            ))
+          )}
         </div>
       )}
     </div>

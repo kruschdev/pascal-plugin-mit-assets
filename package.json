@@ -20,52 +20,52 @@
   },
   "exports": {
     ".": {
-      "bun": "./src/index.ts",
       "types": "./dist/index.d.ts",
+      "bun": "./src/index.ts",
       "import": "./dist/index.js",
-      "default": "./src/index.ts"
+      "default": "./dist/index.js"
     },
     "./render": {
-      "bun": "./src/render.ts",
       "types": "./dist/render.d.ts",
+      "bun": "./src/render.ts",
       "import": "./dist/render.js",
-      "default": "./src/render.ts"
+      "default": "./dist/render.js"
     },
     "./cad": {
-      "bun": "./src/cad/index.ts",
       "types": "./dist/cad/index.d.ts",
+      "bun": "./src/cad/index.ts",
       "import": "./dist/cad/index.js",
-      "default": "./src/cad/index.ts"
+      "default": "./dist/cad/index.js"
     },
     "./materials": {
-      "bun": "./src/materials/index.ts",
       "types": "./dist/materials/index.d.ts",
+      "bun": "./src/materials/index.ts",
       "import": "./dist/materials/index.js",
-      "default": "./src/materials/index.ts"
+      "default": "./dist/materials/index.js"
     },
     "./sfx": {
-      "bun": "./src/sfx/index.ts",
       "types": "./dist/sfx/index.d.ts",
+      "bun": "./src/sfx/index.ts",
       "import": "./dist/sfx/index.js",
-      "default": "./src/sfx/index.ts"
+      "default": "./dist/sfx/index.js"
     },
     "./hdri": {
-      "bun": "./src/hdri/index.ts",
       "types": "./dist/hdri/index.d.ts",
+      "bun": "./src/hdri/index.ts",
       "import": "./dist/hdri/index.js",
-      "default": "./src/hdri/index.ts"
+      "default": "./dist/hdri/index.js"
     },
     "./agent-tools": {
-      "bun": "./src/agent-tools.ts",
       "types": "./dist/agent-tools.d.ts",
+      "bun": "./src/agent-tools.ts",
       "import": "./dist/agent-tools.js",
-      "default": "./src/agent-tools.ts"
+      "default": "./dist/agent-tools.js"
     },
     "./agent-operations": {
-      "bun": "./src/agent-operations.ts",
       "types": "./dist/agent-operations.d.ts",
+      "bun": "./src/agent-operations.ts",
       "import": "./dist/agent-operations.js",
-      "default": "./src/agent-operations.ts"
+      "default": "./dist/agent-operations.js"
     },
     "./package.json": "./package.json"
   },
@@ -87,7 +87,8 @@
     "check": "bun run check-types && bun test && bun run check:render && bun run build"
   },
   "dependencies": {
-    "ktx-parse": "^0.7.1"
+    "ktx-parse": "^0.7.1",
+    "sharp": "^0.34.2"
   },
   "peerDependencies": {
     "@pascal-app/core": ">=1.0.0 <2",

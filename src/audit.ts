@@ -203,11 +203,15 @@ export function auditSceneMitProvenance(
       const cleanSrc = src.split(/[?#]/, 1)[0] ?? src
       const slug = extractItemSlugFromUrl(cleanSrc)
       const matched = slug ? getMitItemSpec(slug) : undefined
-      if (normalizedBase && matched && cleanSrc === resolveMitItemUrl(matched.slug, normalizedBase)) {
+      const isCleanMitUrl =
+        Boolean(normalizedBase) &&
+        Boolean(matched) &&
+        cleanSrc.toLowerCase() === resolveMitItemUrl(matched!.slug, normalizedBase).toLowerCase()
+      const isProceduralMitUrl = cleanSrc.toLowerCase().startsWith('procedural://mit-assets/')
+
+      if (isCleanMitUrl || isProceduralMitUrl) {
         mitCleanCount += 1
-        continue
-      }
-      if (SUPABASE_HOST_RE.test(src)) {
+      } else if (SUPABASE_HOST_RE.test(cleanSrc)) {
         if (matched) {
           replaceableCount += 1
           findings.push({
@@ -217,7 +221,9 @@ export function auditSceneMitProvenance(
             code: 'EXTERNAL_SUPABASE_ASSET',
             currentUrl: src,
             matchedSlug: matched.slug,
-            mitReplacementUrl: resolveMitItemUrl(matched.slug, normalizedBase),
+            mitReplacementUrl: normalizedBase
+              ? resolveMitItemUrl(matched.slug, normalizedBase)
+              : `procedural://mit-assets/${matched.slug}`,
             message: `Item references Pascal hosted Supabase GLB (${matched.slug}); replace with clean-room MIT asset or mit-assets:item node.`,
           })
         } else {
@@ -231,7 +237,7 @@ export function auditSceneMitProvenance(
             message: `External Supabase asset URL has no mapped MIT slug: ${src}`,
           })
         }
-      } else if (LOCAL_ITEM_PATH_RE.test(src) && matched) {
+      } else if (LOCAL_ITEM_PATH_RE.test(cleanSrc) && matched) {
         replaceableCount += 1
         findings.push({
           nodeId,
@@ -240,13 +246,25 @@ export function auditSceneMitProvenance(
           code: 'BUNDLED_UNLICENSED_ITEM',
           currentUrl: src,
           matchedSlug: matched.slug,
-          mitReplacementUrl: resolveMitItemUrl(matched.slug, normalizedBase),
+          mitReplacementUrl: normalizedBase
+            ? resolveMitItemUrl(matched.slug, normalizedBase)
+            : `procedural://mit-assets/${matched.slug}`,
           message: `Bundled /items/${matched.slug}/model.glb requires MIT asset pack swap in public/ (issue #1327).`,
+        })
+      } else {
+        unmappedCount += 1
+        findings.push({
+          nodeId,
+          nodeType,
+          severity: 'warning',
+          code: 'UNMAPPED_CUSTOM_URL',
+          currentUrl: src,
+          message: `Unattributed or external asset URL has no mapped MIT replacement: ${src}`,
         })
       }
     }
 
-    // Check material texture URLs if present on material/surface nodes
+    // Check material texture URLs if present on material/surface nodes (all string map slots)
     const maps =
       node.maps && typeof node.maps === 'object'
         ? (node.maps as Record<string, unknown>)
@@ -254,33 +272,39 @@ export function auditSceneMitProvenance(
           ? ((node.preset as Record<string, unknown>).maps as Record<string, unknown>)
           : null
     if (maps) {
-      const albedo = typeof maps.albedoMap === 'string' ? maps.albedoMap : null
-      if (albedo) {
-        const pack = extractMaterialPackFromUrl(albedo)
+      const seenMapUrls = new Set<string>()
+      for (const rawMapUrl of Object.values(maps)) {
+        if (typeof rawMapUrl !== 'string' || !rawMapUrl.trim()) continue
+        const cleanMapUrl = rawMapUrl.split(/[?#]/, 1)[0] ?? rawMapUrl
+        if (seenMapUrls.has(cleanMapUrl)) continue
+        seenMapUrls.add(cleanMapUrl)
+
+        const pack = extractMaterialPackFromUrl(cleanMapUrl)
         if (pack && MATERIAL_PACK_SET.has(pack)) {
-          const cleanAlbedo = albedo.split(/[?#]/, 1)[0] ?? albedo
           if (
             normalizedBase &&
-            cleanAlbedo.toLowerCase().startsWith(`${normalizedBase.toLowerCase()}/material/`)
+            cleanMapUrl.toLowerCase().startsWith(`${normalizedBase.toLowerCase()}/material/`)
           ) {
             mitCleanCount += 1
           } else {
-            const matIdx = cleanAlbedo.toLowerCase().indexOf('/material/')
-            const relAlbedo =
+            const matIdx = cleanMapUrl.toLowerCase().indexOf('/material/')
+            const relPath =
               matIdx >= 0
-                ? `/material/${cleanAlbedo.slice(matIdx + '/material/'.length)}`
-                : cleanAlbedo.startsWith('/')
-                  ? cleanAlbedo
-                  : `/${cleanAlbedo}`
+                ? `/material/${cleanMapUrl.slice(matIdx + '/material/'.length)}`
+                : cleanMapUrl.startsWith('/')
+                  ? cleanMapUrl
+                  : `/${cleanMapUrl}`
             replaceableCount += 1
             findings.push({
               nodeId,
               nodeType,
               severity: 'warning',
               code: 'BUNDLED_UNLICENSED_MATERIAL',
-              currentUrl: albedo,
+              currentUrl: rawMapUrl,
               matchedSlug: pack,
-              mitReplacementUrl: `${normalizedBase}${relAlbedo}`,
+              mitReplacementUrl: normalizedBase
+                ? `${normalizedBase}${relPath}`
+                : `procedural://mit-assets${relPath}`,
               message: `Material pack "${pack}" has a 1:1 clean-room MIT procedural replacement.`,
             })
           }

@@ -2,25 +2,60 @@
 
 import type { AnyNode } from '@pascal-app/core'
 import { useScene } from '@pascal-app/editor'
+import { useEffect, useState } from 'react'
 import { MIT_ITEM_SPECS, getMitItemSpec } from '../manifest'
 import { getMitItemSku } from '../sku-crosswalk'
+
+function safeFiniteDim(value: unknown, fallback: number, min: number, max: number): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n)) return Math.min(max, Math.max(min, fallback))
+  return Math.min(max, Math.max(min, n))
+}
 
 export default function MitAssetsInspectorCard({ node }: { node?: AnyNode }) {
   const updateNodes = useScene((s) => s.updateNodes)
   const raw = node as unknown as Record<string, unknown> | undefined
-  if (!raw || raw.type !== 'mit-assets:item') return null
+  const isMitItem = Boolean(raw && raw.type === 'mit-assets:item')
+  const nodeId = isMitItem ? String(raw?.id ?? '') : ''
 
-  const slug = String(raw.slug ?? 'sofa')
+  const slug = isMitItem ? String(raw?.slug ?? 'sofa') : 'sofa'
   const spec = getMitItemSpec(slug)
   const skuRec = getMitItemSku(slug)
-  const widthM = Number(raw.widthM ?? spec?.dimensions[0] ?? 1)
-  const heightM = Number(raw.heightM ?? spec?.dimensions[1] ?? 1)
-  const depthM = Number(raw.depthM ?? spec?.dimensions[2] ?? 1)
-  const accentColor = String(raw.accentColor ?? '#5c7285')
+  const widthM = safeFiniteDim(raw?.widthM, spec?.dimensions[0] ?? 1, 0.04, 20)
+  const heightM = safeFiniteDim(raw?.heightM, spec?.dimensions[1] ?? 1, 0.01, 20)
+  const depthM = safeFiniteDim(raw?.depthM, spec?.dimensions[2] ?? 1, 0.02, 20)
+  const rawAccent = typeof raw?.accentColor === 'string' ? raw.accentColor : ''
+  const accentColor = /^#[0-9a-fA-F]{6}$/.test(rawAccent) ? rawAccent : '#5c7285'
+
+  const [draftW, setDraftW] = useState(() => String(widthM))
+  const [draftH, setDraftH] = useState(() => String(heightM))
+  const [draftD, setDraftD] = useState(() => String(depthM))
+
+  useEffect(() => {
+    setDraftW(String(widthM))
+  }, [nodeId, widthM])
+
+  useEffect(() => {
+    setDraftH(String(heightM))
+  }, [nodeId, heightM])
+
+  useEffect(() => {
+    setDraftD(String(depthM))
+  }, [nodeId, depthM])
+
+  if (!isMitItem || !raw) return null
 
   const patch = (updates: Record<string, unknown>) => {
-    updateNodes([{ id: String(raw.id) as AnyNode['id'], data: updates as Partial<AnyNode> }])
+    updateNodes([{ id: nodeId as AnyNode['id'], data: updates as Partial<AnyNode> }])
   }
+
+  const inputStyle = {
+    padding: 4,
+    borderRadius: 4,
+    border: '1px solid #3f3f46',
+    background: 'transparent',
+    color: 'inherit',
+  } as const
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 12 }}>
@@ -51,13 +86,14 @@ export default function MitAssetsInspectorCard({ node }: { node?: AnyNode }) {
               slug: next.slug,
               name: next.name,
               category: next.category,
-              widthM: next.dimensions[0],
-              heightM: next.dimensions[1],
-              depthM: next.dimensions[2],
+              widthM: Math.min(20, Math.max(0.04, next.dimensions[0])),
+              heightM: Math.min(20, Math.max(0.01, next.dimensions[1])),
+              depthM: Math.min(20, Math.max(0.02, next.dimensions[2])),
             })
           }}
-          style={{ padding: 4, borderRadius: 4, border: '1px solid #3f3f46', background: 'transparent' }}
+          style={inputStyle}
         >
+          {!spec && <option value={slug}>{slug} (custom)</option>}
           {MIT_ITEM_SPECS.map((item) => (
             <option key={item.slug} value={item.slug}>
               {item.name} ({item.slug})
@@ -74,12 +110,16 @@ export default function MitAssetsInspectorCard({ node }: { node?: AnyNode }) {
             step={0.05}
             min={0.04}
             max={20}
-            value={widthM}
+            value={draftW}
             onChange={(e) => {
-              const v = Number(e.target.value)
+              const str = e.target.value
+              setDraftW(str)
+              if (str.trim() === '') return
+              const v = Number(str)
               if (Number.isFinite(v) && v >= 0.04 && v <= 20) patch({ widthM: v })
             }}
-            style={{ padding: 4, borderRadius: 4, border: '1px solid #3f3f46', background: 'transparent' }}
+            onBlur={() => setDraftW(String(widthM))}
+            style={inputStyle}
           />
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -89,12 +129,16 @@ export default function MitAssetsInspectorCard({ node }: { node?: AnyNode }) {
             step={0.05}
             min={0.01}
             max={20}
-            value={heightM}
+            value={draftH}
             onChange={(e) => {
-              const v = Number(e.target.value)
+              const str = e.target.value
+              setDraftH(str)
+              if (str.trim() === '') return
+              const v = Number(str)
               if (Number.isFinite(v) && v >= 0.01 && v <= 20) patch({ heightM: v })
             }}
-            style={{ padding: 4, borderRadius: 4, border: '1px solid #3f3f46', background: 'transparent' }}
+            onBlur={() => setDraftH(String(heightM))}
+            style={inputStyle}
           />
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -104,12 +148,16 @@ export default function MitAssetsInspectorCard({ node }: { node?: AnyNode }) {
             step={0.05}
             min={0.02}
             max={20}
-            value={depthM}
+            value={draftD}
             onChange={(e) => {
-              const v = Number(e.target.value)
+              const str = e.target.value
+              setDraftD(str)
+              if (str.trim() === '') return
+              const v = Number(str)
               if (Number.isFinite(v) && v >= 0.02 && v <= 20) patch({ depthM: v })
             }}
-            style={{ padding: 4, borderRadius: 4, border: '1px solid #3f3f46', background: 'transparent' }}
+            onBlur={() => setDraftD(String(depthM))}
+            style={inputStyle}
           />
         </label>
       </div>
@@ -119,7 +167,11 @@ export default function MitAssetsInspectorCard({ node }: { node?: AnyNode }) {
         <input
           type="color"
           value={accentColor}
-          onChange={(e) => patch({ accentColor: e.target.value })}
+          onChange={(e) => {
+            if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) {
+              patch({ accentColor: e.target.value })
+            }
+          }}
         />
       </label>
 

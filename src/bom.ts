@@ -98,7 +98,7 @@ export interface MitPascalBomFragment {
 }
 
 const SUPABASE_SLUG_RE = /supabase\.co\/storage\/v1\/object\/public\/items\/system\/([^/]+)\//i
-const LOCAL_SLUG_RE = /(?:^|\/)items\/([^/]+)\/model\.glb(?:\?.*)?$/i
+const LOCAL_SLUG_RE = /(?:^|\/)items\/([^/]+)\/model\.glb$/i
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100
@@ -111,15 +111,20 @@ function csvCell(value: string | number): string {
   return safe
 }
 
-function resolveNodeSlug(node: Record<string, unknown>, includeMappedPascalItems: boolean): string | null {
+function resolveNodeSlug(
+  node: Record<string, unknown>,
+  includeMappedPascalItems: boolean,
+): { slug: string | null; hasUnmappedSrc: boolean } {
   if (node.type === 'mit-assets:item' && typeof node.slug === 'string') {
-    return node.slug
+    return { slug: node.slug, hasUnmappedSrc: false }
   }
-  if (!includeMappedPascalItems) return null
+  if (!includeMappedPascalItems) return { slug: null, hasUnmappedSrc: false }
   const asset = node.asset && typeof node.asset === 'object' ? (node.asset as Record<string, unknown>) : null
   const src = typeof asset?.src === 'string' ? asset.src : typeof node.src === 'string' ? node.src : null
-  if (!src) return null
-  return src.match(SUPABASE_SLUG_RE)?.[1] ?? src.match(LOCAL_SLUG_RE)?.[1] ?? null
+  if (!src || !src.trim()) return { slug: null, hasUnmappedSrc: false }
+  const cleanSrc = src.split(/[?#]/, 1)[0] ?? src
+  const slug = cleanSrc.match(SUPABASE_SLUG_RE)?.[1] ?? cleanSrc.match(LOCAL_SLUG_RE)?.[1] ?? null
+  return { slug, hasUnmappedSrc: slug === null }
 }
 
 /**
@@ -152,8 +157,11 @@ export function buildMitAssetsBom(
     const node = raw as Record<string, unknown>
     if (node.visible === false) continue
 
-    const slug = resolveNodeSlug(node, includeMappedPascalItems)
-    if (!slug) continue
+    const { slug, hasUnmappedSrc } = resolveNodeSlug(node, includeMappedPascalItems)
+    if (!slug) {
+      if (hasUnmappedSrc) unpricedNodeIds.push(nodeId)
+      continue
+    }
 
     const skuRec = getMitItemSku(slug)
     if (!skuRec) {
@@ -163,7 +171,7 @@ export function buildMitAssetsBom(
 
     const qty =
       typeof node.quantity === 'number' && Number.isFinite(node.quantity) && node.quantity > 0
-        ? Math.round(node.quantity)
+        ? Math.max(1, Math.round(node.quantity))
         : 1
     const unitPrice =
       typeof node.unitPriceOverrideUsd === 'number' &&
@@ -194,12 +202,17 @@ export function buildMitAssetsBom(
     for (const [materialId, rawQty] of Object.entries(options.materialQuantities)) {
       if (!Number.isFinite(rawQty) || rawQty <= 0) continue
       const matRec = getMitMaterialSku(materialId)
-      if (!matRec) continue
+      if (!matRec) {
+        unpricedNodeIds.push(`material:${materialId}`)
+        continue
+      }
       const qty = Math.round(rawQty * 100) / 100
+      if (qty <= 0) continue
       const bucketKey = `mat::${matRec.sku}::${matRec.estUnitPriceUsd}`
       const existing = buckets.get(bucketKey)
       if (existing) {
         existing.quantity = Math.round((existing.quantity + qty) * 100) / 100
+        existing.nodeIds.push(`material:${materialId}`)
       } else {
         buckets.set(bucketKey, {
           rec: matRec,

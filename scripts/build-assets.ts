@@ -37,15 +37,35 @@ import { getMitItemSku, getMitMaterialSku, getSkuCrosswalkStats } from '../src/s
 const rootDir = fileURLToPath(new URL('..', import.meta.url))
 
 // Parse CLI flags
+const VALID_ONLY = new Set(['items', 'materials', 'sfx', 'hdri'])
 const args = process.argv.slice(2)
 let outDir = path.join(rootDir, 'out', 'public')
 let matSize = 512
 let only: string | null = null
 for (let i = 0; i < args.length; i++) {
   const a = args[i]
-  if (a === '--out' && args[i + 1]) outDir = path.resolve(args[++i]!)
-  else if (a === '--mat-size' && args[i + 1]) matSize = Math.max(64, Number(args[++i]) || 512)
-  else if (a === '--only' && args[i + 1]) only = args[++i]!
+  if (a === '--out') {
+    const val = args[i + 1]
+    if (!val || val.startsWith('-')) throw new Error('Missing value for --out')
+    outDir = path.resolve(val)
+    i += 1
+  } else if (a === '--mat-size') {
+    const val = args[i + 1]
+    if (!val || val.startsWith('-')) throw new Error('Missing value for --mat-size')
+    const parsed = Number(val)
+    if (!Number.isInteger(parsed) || parsed < 64 || parsed > 4096) {
+      throw new Error(`Invalid --mat-size "${val}" (expected integer 64..4096)`)
+    }
+    matSize = parsed
+    i += 1
+  } else if (a === '--only') {
+    const val = args[i + 1]
+    if (!val || !VALID_ONLY.has(val)) {
+      throw new Error(`Invalid --only "${val ?? ''}" (expected items|materials|sfx|hdri)`)
+    }
+    only = val
+    i += 1
+  }
 }
 
 // Polyfill FileReader for GLTFExporter under Bun/Node
@@ -53,12 +73,21 @@ if (typeof globalThis.FileReader === 'undefined') {
   // @ts-expect-error minimal FileReader polyfill for headless GLTFExporter
   globalThis.FileReader = class {
     result: ArrayBuffer | null = null
+    error: unknown = null
     onloadend: (() => void) | null = null
+    onerror: ((err: unknown) => void) | null = null
     readAsArrayBuffer(blob: Blob) {
-      blob.arrayBuffer().then((buf) => {
-        this.result = buf
-        this.onloadend?.()
-      })
+      blob
+        .arrayBuffer()
+        .then((buf) => {
+          this.result = buf
+          this.onloadend?.()
+        })
+        .catch((err) => {
+          this.error = err
+          this.onerror?.(err)
+          this.onloadend?.()
+        })
     }
   }
 }
@@ -112,8 +141,11 @@ if (!only || only === 'hdri') {
 
 // 2. Audio SFX (38 MP3s via ffmpeg)
 if (!only || only === 'sfx') {
-  const ffmpegBin =
-    Bun.which('ffmpeg') ?? path.join(process.env.HOME ?? '', '.local', 'bin', 'ffmpeg')
+  const localFfmpeg = path.join(process.env.HOME ?? '', '.local', 'bin', 'ffmpeg')
+  const ffmpegBin = Bun.which('ffmpeg') ?? (fs.existsSync(localFfmpeg) ? localFfmpeg : null)
+  if (!ffmpegBin) {
+    throw new Error('ffmpeg binary not found on PATH or ~/.local/bin/ffmpeg; required to encode SFX MP3s.')
+  }
   for (const cue of MIT_SFX_SPECS) {
     const pcm = synthesizeSfxPcm(cue.id, 44100)
     const wav = encodeWavPcm16(pcm.samples, pcm.sampleRate)

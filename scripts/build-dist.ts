@@ -33,7 +33,19 @@ const result = await Bun.build({
   define: {
     'process.env.NODE_ENV': '"production"',
   },
-  external: ['react', 'react-dom', 'react/jsx-runtime', 'three', 'zod', 'zustand', 'ktx-parse', '@pascal-app/*'],
+  external: [
+    'react',
+    'react/*',
+    'react-dom',
+    'react-dom/*',
+    'react/jsx-runtime',
+    'three',
+    'three/*',
+    'zod',
+    'zustand',
+    'ktx-parse',
+    '@pascal-app/*',
+  ],
   throw: false,
 })
 
@@ -63,7 +75,7 @@ const binResult = await Bun.build({
   outdir: path.join(distDir, 'bin'),
   target: 'bun',
   format: 'esm',
-  external: ['sharp', 'three', 'ktx-parse', '@pascal-app/*'],
+  external: ['sharp', 'three', 'three/*', 'ktx-parse', '@pascal-app/*'],
   throw: false,
 })
 if (!binResult.success) {
@@ -76,7 +88,7 @@ const buildScriptResult = await Bun.build({
   outdir: path.join(distDir, 'scripts'),
   target: 'bun',
   format: 'esm',
-  external: ['sharp', 'three', 'ktx-parse', '@pascal-app/*'],
+  external: ['sharp', 'three', 'three/*', 'ktx-parse', '@pascal-app/*'],
   throw: false,
 })
 if (!buildScriptResult.success) {

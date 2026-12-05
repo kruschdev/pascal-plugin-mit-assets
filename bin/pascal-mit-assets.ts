@@ -19,12 +19,16 @@ if (cmd === 'summary' || cmd === '--help' || cmd === '-h') {
 }
 
 if (cmd === 'build') {
-  const outArg = args[1] ?? 'out/public'
+  const rest = args.slice(1)
+  const hasPositionalOut = Boolean(rest[0] && !rest[0].startsWith('-'))
+  const spawnArgs = hasPositionalOut
+    ? ['--out', path.resolve(rest[0]!), ...rest.slice(1)]
+    : rest
   const baseDir = fileURLToPath(new URL('..', import.meta.url))
   const compiledScript = path.join(baseDir, 'scripts', 'build-assets.js')
   const sourceScript = path.join(baseDir, 'scripts', 'build-assets.ts')
   const scriptPath = fs.existsSync(compiledScript) ? compiledScript : sourceScript
-  const proc = Bun.spawnSync(['bun', scriptPath, '--out', path.resolve(outArg)], {
+  const proc = Bun.spawnSync(['bun', scriptPath, ...spawnArgs], {
     stdio: ['inherit', 'inherit', 'inherit'],
   })
   process.exit(proc.exitCode ?? 1)
