@@ -1,6 +1,9 @@
 node_modules/
 dist/
 out/
+assets/
+.x-launch-work/
 .agent/
+GEMINI_INFLIGHT.md
 .DS_Store
 *.log

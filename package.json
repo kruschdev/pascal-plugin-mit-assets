@@ -2,7 +2,7 @@
   "name": "@kruschdev/pascal-plugin-mit-assets",
   "version": "0.1.0",
   "description": "100% clean-room MIT asset replacement plugin & static public/ asset pack generator for Pascal Editor (pascalorg/editor#1327): 155 parametric 3D GLB models, 68 procedural PBR material packs (.ktx2 + .webp), 38 synthesized DSP SFX cues (.mp3), and procedural Radiance RGBE sunset HDRI.",
-  "author": "Kevin Ruschman <kruschdev@users.noreply.github.com>",
+  "author": "kruschdev <kruschdev@users.noreply.github.com>",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -84,7 +84,9 @@
     "check:render": "bun scripts/check-render-entry.ts",
     "build:assets": "bun scripts/build-assets.ts",
     "verify:assets": "bun scripts/verify-assets.ts",
-    "check": "bun run check-types && bun test && bun run check:render && bun run build"
+    "render:x-launch": "bun scripts/render-mit-assets-x-launch-video.ts",
+    "check": "bun run check-types && bun test && bun run check:render && bun run build",
+    "prepublishOnly": "bun run check"
   },
   "dependencies": {
     "ktx-parse": "^0.7.1",

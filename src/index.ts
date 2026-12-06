@@ -54,7 +54,7 @@ export const mitAssetsHostPanel: EditorHostPanel = {
     '100% clean-room MIT replacement for all bundled Pascal Editor assets (items/, material/, audios/sfx/, hdri/venice_sunset_1k.hdr) plus real-world SKU crosswalk and pascal-bom/1.1 procurement pricing.',
   category: 'Assets & Licensing',
   creator: {
-    name: 'Kevin Ruschman (@kruschdev)',
+    name: '@kruschdev',
     url: 'https://github.com/kruschdev',
   },
   pluginUrl: 'https://github.com/kruschdev/pascal-plugin-mit-assets',
